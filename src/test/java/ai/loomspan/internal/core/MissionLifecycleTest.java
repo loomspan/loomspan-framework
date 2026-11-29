@@ -424,9 +424,9 @@ class MissionLifecycleTest
     {
         var clock = new java.util.concurrent.atomic.AtomicLong(Long.MAX_VALUE - 10);
         MissionLifecycle lifecycle = binding("wrap", null, clock::get).requireMission().lifecycle();
-        lifecycle.beginExecution(java.time.Duration.ofMillis(1));
+        lifecycle.beginExecution(java.time.Duration.ofNanos(123_456));
         clock.addAndGet(20);
-        assertThat(lifecycle.remainingExecutionTime()).contains(java.time.Duration.ofNanos(999980));
+        assertThat(lifecycle.remainingExecutionTime()).contains(java.time.Duration.ofNanos(123_436));
         MissionLifecycle huge = binding("huge", null, clock::get).requireMission().lifecycle();
         huge.beginExecution(java.time.Duration.ofSeconds(Long.MAX_VALUE));
         assertThat(huge.remainingExecutionTime()).contains(java.time.Duration.ofNanos(Long.MAX_VALUE));

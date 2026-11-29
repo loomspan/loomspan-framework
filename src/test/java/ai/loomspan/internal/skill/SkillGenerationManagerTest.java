@@ -21,6 +21,7 @@ import org.springframework.core.io.ByteArrayResource;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -48,9 +49,15 @@ class SkillGenerationManagerTest
             return java.util.Optional.of("old-version");
         });
         var oldRuntime = mock(ExecutionRuntime.class);
+        var oldProperties = new LoomspanProperties();
+        oldProperties.getSession().setMissionTimeout(Duration.ofSeconds(90));
+        when(oldRuntime.properties()).thenReturn(oldProperties);
         when(oldRuntime.tracePersistence()).thenReturn(ai.loomspan.internal.core.TracePersistencePolicy.ONERROR);
         var old = new SkillGeneration("default", "old", Map.of(), Map.of(), catalog, null, oldRuntime);
         var newRuntime = mock(ExecutionRuntime.class);
+        var newProperties = new LoomspanProperties();
+        newProperties.getSession().setMissionTimeout(Duration.ofSeconds(45));
+        when(newRuntime.properties()).thenReturn(newProperties);
         when(newRuntime.tracePersistence()).thenReturn(ai.loomspan.internal.core.TracePersistencePolicy.ALWAYS);
         var replacement = new SkillGeneration("default", "new", Map.of(), Map.of(), null, null, newRuntime,
                 ai.loomspan.api.NamespaceVisibility.PRIVATE, Map.of(), Map.of(), "new-version");
@@ -68,9 +75,9 @@ class SkillGenerationManagerTest
             var retained = snapshot.get(5, java.util.concurrent.TimeUnit.SECONDS);
             publication.get(5, java.util.concurrent.TimeUnit.SECONDS);
             assertThat(retained).containsExactly(new SkillGenerationManager.NamespaceSnapshot(
-                    "default", "old", "old-version", ai.loomspan.internal.core.TracePersistencePolicy.ONERROR));
+                    "default", "old", "old-version", ai.loomspan.internal.core.TracePersistencePolicy.ONERROR, Duration.ofSeconds(90)));
             assertThat(manager.namespaceSnapshots()).containsExactly(new SkillGenerationManager.NamespaceSnapshot(
-                    "default", "new", "new-version", ai.loomspan.internal.core.TracePersistencePolicy.ALWAYS));
+                    "default", "new", "new-version", ai.loomspan.internal.core.TracePersistencePolicy.ALWAYS, Duration.ofSeconds(45)));
         } finally {
             release.countDown();
             manager.destroy();
@@ -82,14 +89,15 @@ class SkillGenerationManagerTest
     {
         var manager = manager(mock(SkillMethodBeanPostProcessor.class), () -> catalog());
         var runtime = mock(ExecutionRuntime.class);
+        when(runtime.properties()).thenReturn(new LoomspanProperties());
         when(runtime.tracePersistence()).thenReturn(ai.loomspan.internal.core.TracePersistencePolicy.ALWAYS);
         manager.publish(new SkillGeneration("other", "other-id", Map.of(), Map.of(), null, null, runtime), null);
         assertThat(manager.activeTracePersistence()).isEqualTo(ai.loomspan.internal.core.TracePersistencePolicy.ONERROR);
         manager.publish(new SkillGeneration("default", "default-id", Map.of(), Map.of()), null);
         assertThat(manager.activeTracePersistence()).isEqualTo(ai.loomspan.internal.core.TracePersistencePolicy.ONERROR);
         assertThat(manager.namespaceSnapshots()).containsExactly(
-                new SkillGenerationManager.NamespaceSnapshot("default", "default-id", null, ai.loomspan.internal.core.TracePersistencePolicy.ONERROR),
-                new SkillGenerationManager.NamespaceSnapshot("other", "other-id", null, ai.loomspan.internal.core.TracePersistencePolicy.ALWAYS));
+                new SkillGenerationManager.NamespaceSnapshot("default", "default-id", null, ai.loomspan.internal.core.TracePersistencePolicy.ONERROR, Duration.ofSeconds(60)),
+                new SkillGenerationManager.NamespaceSnapshot("other", "other-id", null, ai.loomspan.internal.core.TracePersistencePolicy.ALWAYS, Duration.ofSeconds(60)));
         manager.destroy();
     }
 

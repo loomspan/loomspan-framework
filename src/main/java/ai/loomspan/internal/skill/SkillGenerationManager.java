@@ -25,6 +25,7 @@ import org.springframework.beans.factory.DisposableBean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -144,14 +145,16 @@ public final class SkillGenerationManager implements SmartInitializingSingleton,
         synchronized (generationMonitor) {
             snapshots = active.values().stream().map(generation -> new NamespaceSnapshot(
                     generation.namespace(), generation.id(), generation.skillCatalog().publicationVersion().orElse(null),
-                    generation.runtime() == null ? TracePersistencePolicy.ONERROR : generation.runtime().tracePersistence()))
+                    generation.runtime() == null ? TracePersistencePolicy.ONERROR : generation.runtime().tracePersistence(),
+                    generation.runtime() == null ? new LoomspanProperties.Session().getMissionTimeout()
+                            : generation.runtime().properties().getSession().getMissionTimeout()))
                     .toList();
         }
         return snapshots.stream().sorted(Comparator.comparing(NamespaceSnapshot::namespace)).toList();
     }
 
     public record NamespaceSnapshot(String namespace, String generationId, String publicationVersion,
-            TracePersistencePolicy tracePersistencePolicy) {}
+            TracePersistencePolicy tracePersistencePolicy, Duration missionTimeout) {}
 
     /** Immutable independently usable metadata; no runtime/client/invoker is read during validation. */
     public record PreparationView(String namespace, String baseId, Map<String, SkillGeneration> namespaces) {}

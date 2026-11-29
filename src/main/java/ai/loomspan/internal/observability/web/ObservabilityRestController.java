@@ -17,6 +17,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.ResponseBody;
 
+import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.io.IOException;
 import java.util.Collections;
@@ -65,7 +67,14 @@ public final class ObservabilityRestController
                 runtime.configuration().getCompletionGraceTtl(),
                 runtime.configuration().getTraceCatalogMetadataTtl(), runtime.namespaces().stream()
                         .map(catalog -> new ObservabilityDtos.NamespaceStatus(catalog.namespace(), catalog.generationId(),
-                                catalog.publicationVersion(), catalog.tracePersistencePolicy())).toList())));
+                                catalog.publicationVersion(), catalog.tracePersistencePolicy(),
+                                secondsWithUnit(catalog.missionTimeout()))).toList())));
+    }
+
+    private static String secondsWithUnit(Duration duration)
+    {
+        return BigDecimal.valueOf(duration.getSeconds()).add(BigDecimal.valueOf(duration.getNano(), 9))
+                .stripTrailingZeros().toPlainString() + "s";
     }
 
     public ResponseEntity<byte[]> skills(HttpServletRequest request)

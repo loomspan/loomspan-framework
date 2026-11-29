@@ -59,13 +59,19 @@ class ObservabilityRestIntegrationTest
     @Test
     void instanceDiscoversEmptyNamespaceBeforeInvocation() throws Exception
     {
-        var update = reloader.prepare("empty", List.of(), new ai.loomspan.api.ExecutionConfiguration("loomspan: {}"));
+        var update = reloader.prepare("empty", List.of(), new ai.loomspan.api.ExecutionConfiguration("""
+                loomspan:
+                  session:
+                    mission-timeout: 70125ms
+                """));
         reloader.publish(update);
         try {
             mvc.perform(get(ObservabilityApiPaths.INSTANCE).header(ObservabilityApiKeyFilter.API_KEY_HEADER, KEY))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.namespaces[?(@.namespace == 'empty')].generationId")
-                            .value(org.hamcrest.Matchers.contains(update.generationId())));
+                            .value(org.hamcrest.Matchers.contains(update.generationId())))
+                    .andExpect(jsonPath("$.namespaces[?(@.namespace == 'empty')].missionTimeout")
+                            .value(org.hamcrest.Matchers.contains("70.125s")));
         } finally { reloader.remove("empty", update.generationId()); }
     }
 

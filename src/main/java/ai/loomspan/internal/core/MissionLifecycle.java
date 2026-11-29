@@ -104,11 +104,10 @@ public final class MissionLifecycle
     {
         Objects.requireNonNull(timeout, "timeout must not be null");
         if (timeout.isNegative()) throw new IllegalArgumentException("timeout must not be negative");
-        // Existing enforcement uses millisecond precision. Saturate conversion rather than overflow.
-        long millis;
-        try { millis = timeout.toMillis(); }
-        catch (ArithmeticException overflow) { millis = Long.MAX_VALUE; }
-        long nanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(millis);
+        // Preserve the generation's precision and saturate durations beyond the clock's range.
+        long nanos;
+        try { nanos = timeout.toNanos(); }
+        catch (ArithmeticException overflow) { nanos = Long.MAX_VALUE; }
         executionBudget.compareAndSet(null, new ExecutionBudget(nanoTime.getAsLong(), nanos));
     }
 
