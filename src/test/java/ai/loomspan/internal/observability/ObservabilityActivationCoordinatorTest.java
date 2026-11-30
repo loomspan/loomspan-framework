@@ -60,7 +60,7 @@ class ObservabilityActivationCoordinatorTest
                 mock(ActiveExecutionRegistry.class),
                 mock(ActivityReplayBuffer.class),
                 new LiveMonitoringAvailability(),
-                () -> mock(RegisteredSkillCatalog.class), java.util.List::of,
+                () -> mock(RegisteredSkillCatalog.class), java.util.List::of, ignored -> java.util.Optional.empty(),
                 traces,
                 new LoomspanProperties.Observability(),
                 new LoomspanProperties.Session.Quotas(),

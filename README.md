@@ -294,6 +294,17 @@ in Instance Overview on connection, refresh, reconnect and reopening. The UI dis
 “Not supplied” for omission. See [HTTP observation](agent-skills/loomspan-docs/references/skill-authoring/observability-http.md)
 for authentication and the current response shape.
 
+Authenticated `GET /_loomspan/observability/v1/namespaces/{namespace}/catalog`
+returns every invocation entry point from one captured serving generation with
+its description, JSON-text input/output schemas and composed declarative access
+policy. The response carries `namespace`, `instanceId`, `generationId` and the
+exact nullable `publicationVersion`. It includes restricted entries and has no
+pagination. An active empty namespace returns its identity and an empty catalog,
+and a namespace without an active generation returns HTTP 404. The route uses
+the existing Console key and accepts no query parameters. The HTTP observation
+guide defines the wire fields and policy clauses.
+[HTTP observation guide](agent-skills/loomspan-docs/references/skill-authoring/observability-http.md#complete-namespace-invocation-catalog)
+
 `NamespaceVisibility` is the supported `PRIVATE`/`PUBLIC` enum. Omitting visibility
 always selects Private, including replacement. Each publication has complete supplied
 declarations and execution configuration; omitted settings use built-in defaults,

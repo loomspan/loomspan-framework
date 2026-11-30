@@ -115,6 +115,23 @@ public final class ObservabilityRestController
                 skills.find(registeredName).orElseThrow(ObservabilityRestController::notFound))));
     }
 
+    public ResponseEntity<byte[]> namespaceCatalog(@PathVariable String namespace, HttpServletRequest request)
+    {
+        require(ObservabilityAccessService.Operation.SKILL_READ);
+        validateNoQuery(request);
+        try {
+            ai.loomspan.internal.core.SkillIdentity.requireNamespace(namespace);
+        } catch (IllegalArgumentException failure) {
+            throw invalidRequestShape();
+        }
+        var runtime = runtime();
+        var catalog = runtime.namespaceCatalog(namespace).orElseThrow(ObservabilityRestController::notFound);
+        var entries = catalog.entries().stream().map(entry -> new ObservabilityDtos.InvocationEntry(
+                entry.name(), entry.description(), entry.inputSchema(), entry.outputSchema(), entry.accessPolicy())).toList();
+        return json(pages.writeObject(new ObservabilityDtos.NamespaceCatalog(catalog.namespace(),
+                runtime.instanceId().toString(), catalog.generationId(), catalog.publicationVersion(), entries)));
+    }
+
     public ResponseEntity<byte[]> active(HttpServletRequest request)
     {
         require(ObservabilityAccessService.Operation.ACTIVE_READ);

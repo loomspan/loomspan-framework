@@ -181,7 +181,7 @@ class ObservabilityApiKeyFilterTest
                 mock(ActiveExecutionRegistry.class),
                 mock(ActivityReplayBuffer.class),
                 new LiveMonitoringAvailability(),
-                () -> mock(RegisteredSkillCatalog.class), java.util.List::of,
+                () -> mock(RegisteredSkillCatalog.class), java.util.List::of, ignored -> java.util.Optional.empty(),
                 mock(FinalizedTraceCatalog.class),
                 configuration,
                 new LoomspanProperties.Session.Quotas(),

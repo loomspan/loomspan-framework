@@ -286,6 +286,7 @@ class LoomspanPublicSurfaceArchitectureTest
             Map.entry("ai.loomspan.internal.runtime.observation.catalog.FinalizedTraceCatalogEntry", "Public only for internal observation and future adapter collaboration."),
             Map.entry("ai.loomspan.internal.runtime.observation.catalog.InMemoryFinalizedTraceCatalog", "Public only for framework-owned observability composition."),
             Map.entry("ai.loomspan.internal.runtime.observation.catalog.RegisteredSkillCatalog", "Public only for future internal application-adapter collaboration."),
+            Map.entry("ai.loomspan.internal.runtime.observation.catalog.NamespaceInvocationCatalog", "Public only for immutable generation metadata collaboration between internal skill management and observability packages."),
             Map.entry("ai.loomspan.internal.runtime.observation.catalog.RegisteredSkillEntry", "Public only for future internal application-adapter collaboration."),
             Map.entry("ai.loomspan.internal.skill.SkillSourcePathResolver", "Public only for framework-owned loading and registered-skill source paths."),
             Map.entry("ai.loomspan.internal.runtime.observation.catalog.TraceCatalogSlice", "Public only for future internal keyset adapter collaboration."),

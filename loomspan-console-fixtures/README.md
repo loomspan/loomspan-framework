@@ -62,6 +62,15 @@ grouped-disabled, concurrent, and nested cases.
 Java. `application-sse/` contains complete handshake, activity, failure, and
 replay frames produced by the application stream framer.
 
+`application-rest/namespace-catalog.json` defines the complete response from
+`GET /_loomspan/observability/v1/namespaces/{namespace}/catalog`. It carries
+process and serving-generation identity, a nullable exact publication label,
+sorted invocation entries, JSON-text schemas and conjunctive `accessPolicy.allOf`
+clauses. `ConsoleRestFixtureCorpusTest` generates it and
+`NamespaceCatalogIntegrationTest#productionRouteMatchesSharedFixture` compares
+it with the production route. That comparison first verifies actual identities,
+then substitutes only the fixture's deterministic `instanceId` and `generationId`.
+
 The SSE activity endpoint (`/_loomspan/observability/v1/activity`) streams
 `text/event-stream` frames with two event types:
 

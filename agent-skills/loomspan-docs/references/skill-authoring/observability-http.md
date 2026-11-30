@@ -19,7 +19,7 @@ exactly one `X-loomspan-Api-Key` header. Authenticated responses use
 `Cache-Control: no-store` and identify the current process with
 `X-loomspan-Instance-Id`.
 
-The current routes are `instance`, `skills`, `skills/{registeredName}`,
+The current routes are `instance`, `skills`, `skills/{registeredName}`, `namespaces/{namespace}/catalog`,
 `active-executions`, `active-executions/{sessionId}`, `activity`, `traces`,
 `traces/{traceId}`, and `traces/{traceId}/artifact` beneath the API root. The
 artifact route accepts only GET with no query, range, or conditional headers
@@ -135,9 +135,50 @@ may contain application business data and paths already recorded by canonical
 diagnostics. Ordinary DTOs, lookup identifiers, response headers, and safe
 download filenames never expose or derive from the internal artifact path.
 
+## Complete namespace invocation catalog
+
+`GET /_loomspan/observability/v1/namespaces/{namespace}/catalog` returns all
+published invocation entry points from one captured active generation. Use the
+existing Console key and a JSON-compatible `Accept` header. The route accepts no
+query parameters. A malformed namespace receives `400/INVALID_REQUEST`, and a
+valid namespace without an active generation receives `404/NOT_FOUND`.
+
+The response contains `namespace`, `instanceId`, `generationId`,
+`publicationVersion` and `entries`. `instanceId` matches the current JVM's
+instance snapshot and `X-loomspan-Instance-Id` header. The publication label is
+the exact supplied string or explicit JSON null. Entries are sorted by qualified
+`name` and contain `name`, `description`, `inputSchema`, `outputSchema` and
+`accessPolicy`. Schemas are JSON-text strings. An unavailable output schema is
+explicit JSON null. An active empty generation returns HTTP 200, its real
+identity and `entries: []`. The complete response has no pagination or truncation.
+
+`accessPolicy.allOf` is a nonempty array of `{kind, roles}` clauses. Every clause
+must pass. `UNRESTRICTED` passes, `DENIED` denies, and `ROLES` requires any listed
+effective role. Each clause always contains a `roles` array. An explicitly empty
+Java role policy remains `ROLES` with `[]`. Java and model-backed YAML entries
+have one clause. Executor-backed YAML has its YAML clause followed by the
+Java executor-registration clause. For example, YAML roles `[SALES, SUPPORT]`
+and executor role `DATABASE_WRITE` require `(SALES OR SUPPORT) AND DATABASE_WRITE`.
+
+Authenticated Console operators receive restricted and denied entries and
+Private namespace metadata. Reference-only executors have no callable entry.
+These declarative policies describe entry requirements. Actual invocation also
+applies trusted caller authentication, host role prefix/hierarchy, namespace
+visibility, dependency availability and applicable application advice. The
+authorization guide explains evaluation and execution boundaries.
+[Authorization guide](authorization.md)
+
+All response metadata belongs to the same captured target generation, including
+during publication cutover. Prepared updates leave serving reads unchanged.
+A same-version restart produces a new instance and generation ID. Clients
+comparing against a fresh instance observation should compare both identities.
+This read performs no skill, executor or model invocation.
+
 ## Verification anchors
 
 Namespace metadata and semantic agreement are exercised by
+`NamespaceCatalogIntegrationTest`,
+`SkillGenerationManagerTest#invocationCatalogRetainsCapturedMetadataAfterRetirement`,
 `NamespaceObservationIntegrationTest`, `NamespacePublicationObservationIntegrationTest`,
 `SkillGenerationManagerTest#namespaceSnapshotRetainsOneGenerationDuringPublication`,
 `SkillGenerationManagerTest#defaultPolicyFallsBackWhenGenerationOrRuntimeIsAbsent`,

@@ -35,6 +35,73 @@ import static org.mockito.Mockito.when;
 class SkillGenerationManagerTest
 {
     @Test
+    void invocationCatalogRetainsCapturedMetadataAfterRetirement() throws Exception
+    {
+        var scanner = mock(SkillMethodBeanPostProcessor.class);
+        when(scanner.capabilities()).thenReturn(List.of());
+        when(scanner.executors()).thenReturn(List.of());
+        var manager = manager(scanner, () -> catalog());
+        manager.initializeStartup();
+        var old = catalogCapability("old", "string", SkillAccessPolicy.roles(List.of(" Exact Role ", "Ω")));
+        var replacement = catalogCapability("new", "number", SkillAccessPolicy.denied());
+        var selected = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var oldCatalog = mock(ai.loomspan.api.SkillCatalog.class);
+        when(oldCatalog.namespace()).thenReturn("default");
+        when(oldCatalog.generationId()).thenReturn("catalog-old");
+        when(oldCatalog.publicationVersion()).thenReturn(java.util.Optional.of("old-label"));
+        when(oldCatalog.skills()).thenAnswer(invocation -> {
+            selected.countDown();
+            assertThat(release.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            return List.of(new ai.loomspan.api.SkillDescriptor("default", "entry", old.description(),
+                    SkillKind.JAVA, old.tool().inputSchema(), old.tool().outputSchema()));
+        });
+        var oldRuntime = mock(ExecutionRuntime.class);
+        var generationA = new SkillGeneration("default", "catalog-old", Map.of(old.name(), old), Map.of(), oldCatalog, null, oldRuntime);
+        var generationB = new SkillGeneration("default", "catalog-new", Map.of(replacement.name(), replacement), Map.of(),
+                null, null, null, ai.loomspan.api.NamespaceVisibility.PRIVATE, Map.of(), Map.of(), "new-label");
+        SkillGenerationManager.dispatch(manager.publish(generationA, manager.active("default").id()));
+        try (var workers = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var reading = workers.submit(() -> manager.namespaceInvocationCatalog("default").orElseThrow());
+            assertThat(selected.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            var publishing = workers.submit(() -> SkillGenerationManager.dispatch(manager.publish(generationB, generationA.id())));
+            publishing.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            verify(oldRuntime).close();
+            var current = manager.namespaceInvocationCatalog("default").orElseThrow();
+            assertThat(current.generationId()).isEqualTo("catalog-new");
+            assertThat(current.publicationVersion()).isEqualTo("new-label");
+            assertThat(current.entries().getFirst().description()).isEqualTo("new");
+            assertThat(current.entries().getFirst().inputSchema()).contains("number");
+            assertThat(current.entries().getFirst().accessPolicy().allOf().getFirst().kind()).isEqualTo(SkillAccessPolicy.Kind.DENIED);
+            release.countDown();
+            var captured = reading.get(5, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(captured.generationId()).isEqualTo("catalog-old");
+            assertThat(captured.publicationVersion()).isEqualTo("old-label");
+            var entry = captured.entries().getFirst();
+            assertThat(entry.description()).isEqualTo("old");
+            assertThat(entry.inputSchema()).isEqualTo(old.tool().inputSchema());
+            assertThat(entry.outputSchema()).isEqualTo(old.tool().outputSchema());
+            assertThat(entry.accessPolicy().allOf().getFirst().roles()).containsExactly(" Exact Role ", "Ω");
+            assertThatThrownBy(() -> captured.entries().clear()).isInstanceOf(UnsupportedOperationException.class);
+            assertThatThrownBy(() -> entry.accessPolicy().allOf().clear()).isInstanceOf(UnsupportedOperationException.class);
+            assertThatThrownBy(() -> entry.accessPolicy().allOf().getFirst().roles().clear()).isInstanceOf(UnsupportedOperationException.class);
+            assertThat(manager.namespaceInvocationCatalog("absent")).isEmpty();
+        } finally {
+            release.countDown();
+            manager.destroy();
+        }
+    }
+
+    private static CapabilityMetadata catalogCapability(String description, String type, SkillAccessPolicy policy)
+    {
+        return new CapabilityMetadata("java:entry", "default:entry", description, SkillExecutionDescriptor.none(), policy,
+                arguments -> { throw new AssertionError("Metadata must not invoke a skill"); }, SkillKind.JAVA,
+                new CapabilityToolDescriptor("default:entry", description,
+                        "{\"type\":\"" + type + "\"}", "{\"description\":\"" + description + "\"}"),
+                new SkillSource(null, "testBean", "entry()", null));
+    }
+
+    @Test
     void namespaceSnapshotRetainsOneGenerationDuringPublication() throws Exception
     {
         var manager = manager(mock(SkillMethodBeanPostProcessor.class), () -> catalog());

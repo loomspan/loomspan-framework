@@ -11,6 +11,8 @@ import ai.loomspan.internal.runtime.usage.SessionUsageSnapshot;
 import ai.loomspan.internal.core.TraceOutcome;
 import ai.loomspan.internal.core.TracePersistencePolicy;
 import ai.loomspan.internal.observability.web.dto.ObservabilityDtos;
+import ai.loomspan.internal.runtime.observation.catalog.NamespaceInvocationCatalog;
+import ai.loomspan.internal.security.SkillAccessPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -156,6 +158,7 @@ class ConsoleRestFixtureCorpusTest
                         new ObservabilityDtos.NamespaceStatus("default", "generation-fixture", null, TracePersistencePolicy.ONERROR, "60s"),
                         new ObservabilityDtos.NamespaceStatus("empty", "generation-empty", "P7", TracePersistencePolicy.ALWAYS, "70.125s"),
                         new ObservabilityDtos.NamespaceStatus("unlabeled", "generation-unlabeled", null, TracePersistencePolicy.NEVER, "45s"))));
+        result.put("namespace-catalog.json", namespaceCatalogFixture());
         result.put("skills-page.json", new ObservabilityDtos.Page<>(List.of(skill,
                 new ObservabilityDtos.SkillSummary("default:fetch-dns", "default", "fetch-dns", "JAVA", "YAML", "classpath:/skills/fetch-dns.yaml", "default:fetch-dns",
                         "dnsSkills", "example.DnsSkills.fetch()", "skills/default:fetch-dns"), new ObservabilityDtos.SkillSummary(
@@ -183,6 +186,25 @@ class ConsoleRestFixtureCorpusTest
         problems(result);
         activeExecutionContracts(result, usage, limits);
         return result;
+    }
+
+    static ObservabilityDtos.NamespaceCatalog namespaceCatalogFixture()
+    {
+        var roles = SkillAccessPolicy.Kind.ROLES;
+        var unrestricted = SkillAccessPolicy.Kind.UNRESTRICTED;
+        var input = "{\"type\":\"object\",\"properties\":{\"value\":{\"type\":\"string\"}},\"additionalProperties\":false}";
+        var output = "{\"type\":\"object\",\"properties\":{\"result\":{\"type\":\"string\"}},\"additionalProperties\":false}";
+        var generic = new ai.loomspan.internal.runtime.input.SkillInputContractResolver().toJsonSchema(
+                ai.loomspan.internal.runtime.input.SkillInputContract.genericObject());
+        return new ObservabilityDtos.NamespaceCatalog("fixture", "11111111-1111-4111-8111-111111111111",
+                "generation-fixture", null, List.of(
+                new ObservabilityDtos.InvocationEntry("fixture:leaf", "Exact description ☃", input, output,
+                        new NamespaceInvocationCatalog.AccessPolicy(List.of(
+                                new NamespaceInvocationCatalog.Clause(roles, List.of("SALES", "SUPPORT")),
+                                new NamespaceInvocationCatalog.Clause(roles, List.of("DATABASE_WRITE"))))),
+                new ObservabilityDtos.InvocationEntry("fixture:model", "Fixture model", generic, null,
+                        new NamespaceInvocationCatalog.AccessPolicy(List.of(
+                                new NamespaceInvocationCatalog.Clause(unrestricted, List.of()))))));
     }
 
 

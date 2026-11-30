@@ -99,6 +99,8 @@ public final class ObservabilityRouteRegistrar implements SmartInitializingSingl
             registerGet(ObservabilityApiPaths.INSTANCE, "instance",
                     jakarta.servlet.http.HttpServletRequest.class);
             registerGet(ObservabilityApiPaths.SKILLS, "skills", jakarta.servlet.http.HttpServletRequest.class);
+            registerGet(ObservabilityApiPaths.NAMESPACE_CATALOG, "namespaceCatalog",
+                    String.class, jakarta.servlet.http.HttpServletRequest.class);
             registerGet(ObservabilityApiPaths.SKILLS + "/{registeredName}", "skill",
                     String.class, jakarta.servlet.http.HttpServletRequest.class);
             registerGet(ObservabilityApiPaths.ACTIVE, "active", jakarta.servlet.http.HttpServletRequest.class);
@@ -150,7 +152,7 @@ public final class ObservabilityRouteRegistrar implements SmartInitializingSingl
                     new LiveActivityProjector(), active, replay, live, traces, delivery);
             return new ObservabilityRuntime(
                     instanceId, clock, observation, delivery, artifactDelivery, grace,
-                    active, replay, live, skills, generations::namespaceSnapshots, traces,
+                    active, replay, live, skills, generations::namespaceSnapshots, generations::namespaceInvocationCatalog, traces,
                     configuration, properties.getSession().getQuotas(), traceProperties.getPersistence(),
                     generations::quotasForGeneration, generations::activeTracePersistence);
         }

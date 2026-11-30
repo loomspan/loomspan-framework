@@ -20,6 +20,7 @@ import ai.loomspan.internal.core.SkillMethodBeanPostProcessor;
 import ai.loomspan.internal.core.SkillSource;
 import ai.loomspan.internal.runtime.input.SkillInputContractResolver;
 import ai.loomspan.internal.security.SkillAccessPolicy;
+import ai.loomspan.internal.runtime.observation.catalog.NamespaceInvocationCatalog;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.DisposableBean;
 import org.slf4j.Logger;
@@ -125,6 +126,37 @@ public final class SkillGenerationManager implements SmartInitializingSingleton,
             if (generation == null) throw new SkillReloadException("No active namespace '" + owner + "'");
             return generation;
         }
+    }
+
+    /** Captures once, then reads immutable metadata without holding publication locks or admitting execution. */
+    public java.util.Optional<NamespaceInvocationCatalog> namespaceInvocationCatalog(String namespace)
+    {
+        String owner = SkillIdentity.requireNamespace(namespace);
+        SkillGeneration generation;
+        synchronized (generationMonitor) {
+            generation = active.get(owner);
+        }
+        if (generation == null) return java.util.Optional.empty();
+        // These registrations are scanned once and installed unchanged in every prepared generation.
+        var executors = fixedExecutors.stream().collect(java.util.stream.Collectors.toMap(
+                ai.loomspan.internal.core.SkillExecutorRegistration::name, registration -> registration));
+        var catalog = generation.skillCatalog();
+        var entries = catalog.skills().stream().map(descriptor -> {
+            String name = descriptor.qualifiedName();
+            var clauses = new ArrayList<NamespaceInvocationCatalog.Clause>();
+            clauses.add(NamespaceInvocationCatalog.Clause.from(generation.capability(name).accessPolicy()));
+            var definition = generation.definition(name);
+            if (definition != null && definition.form() == YamlSkillDefinition.Form.EXECUTOR) {
+                var identity = SkillIdentity.resolve(definition.executor(), owner);
+                var executor = Objects.requireNonNull(executors.get(identity.toString()),
+                        "Published executor registration is missing: " + identity);
+                clauses.add(NamespaceInvocationCatalog.Clause.from(executor.accessPolicy()));
+            }
+            return new NamespaceInvocationCatalog.Entry(name, descriptor.description(), descriptor.inputSchema(),
+                    descriptor.outputSchema(), new NamespaceInvocationCatalog.AccessPolicy(clauses));
+        }).sorted(Comparator.comparing(NamespaceInvocationCatalog.Entry::name)).toList();
+        return java.util.Optional.of(new NamespaceInvocationCatalog(owner, generation.id(),
+                catalog.publicationVersion().orElse(null), entries));
     }
 
     /** Existing host inspection is unfiltered and includes every active namespace. */

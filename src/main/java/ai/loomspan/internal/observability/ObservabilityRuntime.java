@@ -10,10 +10,12 @@ import ai.loomspan.internal.runtime.observation.ExecutionObservationHandleFactor
 import ai.loomspan.internal.runtime.observation.LiveMonitoringAvailability;
 import ai.loomspan.internal.runtime.observation.catalog.FinalizedTraceCatalog;
 import ai.loomspan.internal.runtime.observation.catalog.RegisteredSkillCatalog;
+import ai.loomspan.internal.runtime.observation.catalog.NamespaceInvocationCatalog;
 import ai.loomspan.internal.runtime.trace.CompletionGraceRetention;
 
 import java.time.Clock;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
@@ -32,6 +34,7 @@ public final class ObservabilityRuntime implements AutoCloseable
     private final LiveMonitoringAvailability liveMonitoring;
     private final Supplier<RegisteredSkillCatalog> skills;
     private final Supplier<java.util.List<ai.loomspan.internal.skill.SkillGenerationManager.NamespaceSnapshot>> namespaces;
+    private final Function<String, Optional<NamespaceInvocationCatalog>> namespaceCatalogs;
     private final FinalizedTraceCatalog traces;
     private final LoomspanProperties.Observability configuration;
     private final LoomspanProperties.Session.Quotas quotas;
@@ -51,13 +54,14 @@ public final class ObservabilityRuntime implements AutoCloseable
             LiveMonitoringAvailability liveMonitoring,
             Supplier<RegisteredSkillCatalog> skills,
             Supplier<java.util.List<ai.loomspan.internal.skill.SkillGenerationManager.NamespaceSnapshot>> namespaces,
+            Function<String, Optional<NamespaceInvocationCatalog>> namespaceCatalogs,
             FinalizedTraceCatalog traces,
             LoomspanProperties.Observability configuration,
             LoomspanProperties.Session.Quotas quotas,
             TracePersistencePolicy tracePersistencePolicy)
     {
         this(instanceId, clock, observationFactory, activityDelivery, artifactDelivery,
-                completionRetention, activeExecutions, replayBuffer, liveMonitoring, skills, namespaces,
+                completionRetention, activeExecutions, replayBuffer, liveMonitoring, skills, namespaces, namespaceCatalogs,
                 traces, configuration, quotas, tracePersistencePolicy,
                 ignored -> quotas, () -> tracePersistencePolicy);
     }
@@ -74,6 +78,7 @@ public final class ObservabilityRuntime implements AutoCloseable
             LiveMonitoringAvailability liveMonitoring,
             Supplier<RegisteredSkillCatalog> skills,
             Supplier<java.util.List<ai.loomspan.internal.skill.SkillGenerationManager.NamespaceSnapshot>> namespaces,
+            Function<String, Optional<NamespaceInvocationCatalog>> namespaceCatalogs,
             FinalizedTraceCatalog traces,
             LoomspanProperties.Observability configuration,
             LoomspanProperties.Session.Quotas quotas,
@@ -93,6 +98,7 @@ public final class ObservabilityRuntime implements AutoCloseable
         this.liveMonitoring = Objects.requireNonNull(liveMonitoring, "liveMonitoring must not be null");
         this.skills = Objects.requireNonNull(skills, "skills must not be null");
         this.namespaces = Objects.requireNonNull(namespaces, "namespaces must not be null");
+        this.namespaceCatalogs = Objects.requireNonNull(namespaceCatalogs, "namespaceCatalogs must not be null");
         this.traces = Objects.requireNonNull(traces, "traces must not be null");
         this.configuration = Objects.requireNonNull(configuration, "configuration must not be null");
         this.quotas = Objects.requireNonNull(quotas, "quotas must not be null");
@@ -112,6 +118,7 @@ public final class ObservabilityRuntime implements AutoCloseable
     public LiveMonitoringAvailability liveMonitoring() { return liveMonitoring; }
     public RegisteredSkillCatalog skills() { return skills.get(); }
     public java.util.List<ai.loomspan.internal.skill.SkillGenerationManager.NamespaceSnapshot> namespaces() { return namespaces.get(); }
+    public Optional<NamespaceInvocationCatalog> namespaceCatalog(String namespace) { return namespaceCatalogs.apply(namespace); }
     public FinalizedTraceCatalog traces() { return traces; }
     public LoomspanProperties.Observability configuration() { return configuration; }
     public LoomspanProperties.Session.Quotas quotas() { return quotas; }

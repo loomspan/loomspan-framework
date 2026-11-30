@@ -72,7 +72,7 @@ class ObservabilityRuntimeTest
                 UUID.randomUUID(), Clock.systemUTC(), mock(ExecutionObservationHandleFactory.class),
                 activity, artifact, retention, mock(ActiveExecutionRegistry.class),
                 mock(ActivityReplayBuffer.class), new LiveMonitoringAvailability(),
-                () -> mock(RegisteredSkillCatalog.class), java.util.List::of, traces, new LoomspanProperties.Observability(),
+                () -> mock(RegisteredSkillCatalog.class), java.util.List::of, ignored -> java.util.Optional.empty(), traces, new LoomspanProperties.Observability(),
                 new LoomspanProperties.Session.Quotas(), TracePersistencePolicy.ONERROR);
     }
 }

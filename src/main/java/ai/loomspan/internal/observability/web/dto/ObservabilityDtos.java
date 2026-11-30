@@ -36,6 +36,13 @@ public final class ObservabilityDtos
             @JsonInclude(JsonInclude.Include.ALWAYS) String publicationVersion,
             TracePersistencePolicy tracePersistencePolicy, String missionTimeout) {}
 
+    public record NamespaceCatalog(String namespace, String instanceId, String generationId,
+            @JsonInclude(JsonInclude.Include.ALWAYS) String publicationVersion, List<InvocationEntry> entries) {}
+
+    public record InvocationEntry(String name, String description, String inputSchema,
+            @JsonInclude(JsonInclude.Include.ALWAYS) String outputSchema,
+            ai.loomspan.internal.runtime.observation.catalog.NamespaceInvocationCatalog.AccessPolicy accessPolicy) {}
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record SkillSummary(String registeredName, String namespace, String localName, String kind, String declaration, String sourcePath, String executorName, String beanName, String method, String href)
     {
