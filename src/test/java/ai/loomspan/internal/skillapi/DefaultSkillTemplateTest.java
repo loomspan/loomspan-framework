@@ -115,7 +115,7 @@ class DefaultSkillTemplateTest {
     }
 
     @Test
-    void mappingFailureAfterSuccessStillExposesRootIdentity()
+    void mappingFailurePreservesSuccessfulResultAndRootIdentity()
     {
         var registry = new TestCapabilityRegistry();
         registry.register("default:invoice-parser", yamlSkillMetadata());
@@ -126,15 +126,20 @@ class DefaultSkillTemplateTest {
         when(router.execute(any(), any(), any(), eq(null))).thenAnswer(call -> {
             ai.loomspan.internal.core.LoomspanSession session = call.getArgument(2);
             rootId.set(session.getSessionId());
-            return "ok";
+            return "  {\"value\":42}\r\n";
         });
         when(mapper.map(any())).thenThrow(mappingFailure);
         var template = new DefaultSkillTemplate(registry.manager(), router, new LoomspanSessionRunner(4),
                 new ObjectMapper(), new SkillInputValidator(), new SkillRoleEvaluator(null, null), null, mapper);
-        assertThatThrownBy(() -> template.invoke("default", "invoice-parser", Map.of("payload", "hello"),
-                view -> { throw new AssertionError("mapping must fail first"); }))
-                .isInstanceOf(SkillException.class).hasCause(mappingFailure)
-                .satisfies(error -> assertThat(((SkillException) error).getSessionId()).isEqualTo(rootId.get()));
+        var observerCalled = new AtomicBoolean();
+        var result = template.invoke("default", "invoice-parser", Map.of("payload", "hello"),
+                view -> observerCalled.set(true));
+
+        assertThat(result.text()).isEqualTo("  {\"value\":42}\r\n");
+        assertThat(result.sessionId()).isEqualTo(rootId.get()).isNotBlank();
+        assertThat(observerCalled).isFalse();
+        verify(router).execute(any(), any(), any(), eq(null));
+        verify(mapper).map(any());
     }
 
     @Test
@@ -308,7 +313,8 @@ class DefaultSkillTemplateTest {
                     .isInstanceOf(SkillException.class).hasCauseInstanceOf(IllegalStateException.class)
                     .satisfies(error -> {
                         assertThat(((SkillException) error).getSessionId()).isEqualTo(rootId.get()).isNotBlank();
-                        assertThat(error.getSuppressed()).singleElement().isInstanceOf(IllegalStateException.class);
+                        assertThat(error.getCause()).hasMessageContaining("Failed to finalize execution trace");
+                        assertThat(error.getSuppressed()).isEmpty();
                     });
         }
         finally { lifecycle.destroy(); }
@@ -658,15 +664,22 @@ class DefaultSkillTemplateTest {
     }
 
     @Test
-    void mapperFailureSkipsObserverAndDoesNotMaskExecutionFailure()
+    void mappingFailurePreservesOriginalSkillFailureAndRootIdentity()
     {
         TestCapabilityRegistry registry = new TestCapabilityRegistry();
         CapabilityExecutionRouter router = mock(CapabilityExecutionRouter.class);
         CapabilityMetadata metadata = yamlSkillMetadata();
         registry.register(metadata.name(), metadata);
-        IllegalStateException executionFailure = new IllegalStateException("execution failed");
+        SkillException executionFailure = new SkillException("execution failed");
+        var originalDetail = new IllegalStateException("original detail");
+        executionFailure.addSuppressed(originalDetail);
         IllegalArgumentException mapperFailure = new IllegalArgumentException("mapping failed");
-        when(router.execute(any(), any(), any(), eq(null))).thenThrow(executionFailure);
+        var rootId = new AtomicReference<String>();
+        when(router.execute(any(), any(), any(), eq(null))).thenAnswer(call -> {
+            ai.loomspan.internal.core.LoomspanSession session = call.getArgument(2);
+            rootId.set(session.getSessionId());
+            throw executionFailure;
+        });
         SkillExecutionViewMapper mapper = mock(SkillExecutionViewMapper.class);
         when(mapper.map(any(ai.loomspan.internal.core.LoomspanSession.class))).thenThrow(mapperFailure);
         DefaultSkillTemplate template = new DefaultSkillTemplate(
@@ -677,9 +690,16 @@ class DefaultSkillTemplateTest {
         assertThatThrownBy(() -> template.invoke(metadata.identity().namespace(), metadata.identity().localName(), Map.of("payload", "hello"),
                 view -> observerCalled.set(true)))
                 .isInstanceOf(SkillException.class)
-                .hasCause(executionFailure);
+                .hasMessage("execution failed")
+                .hasCause(executionFailure)
+                .satisfies(error -> {
+                    assertThat(((SkillException) error).getSessionId()).isEqualTo(rootId.get()).isNotBlank();
+                    assertThat(error.getSuppressed()).containsExactly(originalDetail);
+                });
         assertThat(observerCalled).isFalse();
-        assertThat(executionFailure.getSuppressed()).contains(mapperFailure);
+        assertThat(executionFailure.getSuppressed()).containsExactly(originalDetail);
+        verify(router).execute(any(), any(), any(), eq(null));
+        verify(mapper).map(any());
     }
 
     @Test

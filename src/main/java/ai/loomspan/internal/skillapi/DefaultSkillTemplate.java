@@ -24,6 +24,8 @@ import ai.loomspan.api.SkillAccessDeniedException;
 import ai.loomspan.api.SkillFailureDiagnosis;
 import ai.loomspan.api.RecoverableSkillException;
 import ai.loomspan.api.PlannerInabilityException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -37,6 +39,7 @@ import java.util.function.Consumer;
 
 public class DefaultSkillTemplate implements SkillTemplate
 {
+    private static final Logger LOGGER = LoggerFactory.getLogger(DefaultSkillTemplate.class);
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>()
     {
     };
@@ -282,7 +285,7 @@ public class DefaultSkillTemplate implements SkillTemplate
                 public SkillInvocationResult complete(String result, LoomspanSession session, Throwable failure)
                 {
                     selected.set(session.terminalDiagnosis().orElse(null));
-                    if (observer != null) observer.accept(executionViewMapper.map(session));
+                    if (observer != null) deliverExecutionView(session, observer);
                     return failure == null ? new SkillInvocationResult(result, session.getSessionId()) : null;
                 }
             };
@@ -304,6 +307,21 @@ public class DefaultSkillTemplate implements SkillTemplate
         {
             throw failureSnapshot(skillName, ex, selected.get(), sessionId.get());
         }
+    }
+
+    private void deliverExecutionView(LoomspanSession session, Consumer<SkillExecutionView> observer)
+    {
+        SkillExecutionView view;
+        try
+        {
+            view = executionViewMapper.map(session);
+        }
+        catch (RuntimeException failure)
+        {
+            LOGGER.warn("Could not build execution view for session '{}'", session.getSessionId(), failure);
+            return;
+        }
+        observer.accept(view);
     }
 
     static SkillException failureSnapshot(String skillName, RuntimeException original,
