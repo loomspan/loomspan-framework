@@ -142,9 +142,9 @@ class SkillGenerationManagerTest
             var retained = snapshot.get(5, java.util.concurrent.TimeUnit.SECONDS);
             publication.get(5, java.util.concurrent.TimeUnit.SECONDS);
             assertThat(retained).containsExactly(new SkillGenerationManager.NamespaceSnapshot(
-                    "default", "old", "old-version", ai.loomspan.internal.core.TracePersistencePolicy.ONERROR, Duration.ofSeconds(90)));
+                    "default", "old", "old-version", ai.loomspan.internal.core.TracePersistencePolicy.ONERROR, Duration.ofSeconds(90), true));
             assertThat(manager.namespaceSnapshots()).containsExactly(new SkillGenerationManager.NamespaceSnapshot(
-                    "default", "new", "new-version", ai.loomspan.internal.core.TracePersistencePolicy.ALWAYS, Duration.ofSeconds(45)));
+                    "default", "new", "new-version", ai.loomspan.internal.core.TracePersistencePolicy.ALWAYS, Duration.ofSeconds(45), true));
         } finally {
             release.countDown();
             manager.destroy();
@@ -163,9 +163,41 @@ class SkillGenerationManagerTest
         manager.publish(new SkillGeneration("default", "default-id", Map.of(), Map.of()), null);
         assertThat(manager.activeTracePersistence()).isEqualTo(ai.loomspan.internal.core.TracePersistencePolicy.ONERROR);
         assertThat(manager.namespaceSnapshots()).containsExactly(
-                new SkillGenerationManager.NamespaceSnapshot("default", "default-id", null, ai.loomspan.internal.core.TracePersistencePolicy.ONERROR, Duration.ofSeconds(60)),
-                new SkillGenerationManager.NamespaceSnapshot("other", "other-id", null, ai.loomspan.internal.core.TracePersistencePolicy.ALWAYS, Duration.ofSeconds(60)));
+                new SkillGenerationManager.NamespaceSnapshot("default", "default-id", null, ai.loomspan.internal.core.TracePersistencePolicy.ONERROR, Duration.ofSeconds(60), true),
+                new SkillGenerationManager.NamespaceSnapshot("other", "other-id", null, ai.loomspan.internal.core.TracePersistencePolicy.ALWAYS, Duration.ofSeconds(60), true));
         manager.destroy();
+    }
+
+    @Test
+    void recreatedNamespaceStillCountsAllPriorOwnersAndDeferredMutations()
+    {
+        var fixture = new ai.loomspan.internal.core.TestCapabilityRegistry();
+        fixture.register("default:leaf", ai.loomspan.testkit.TestSkillGenerations.leaf());
+        var manager = fixture.manager();
+        var entry = ai.loomspan.internal.core.SkillIdentity.parse("default:leaf");
+        var first = manager.capture(entry);
+        String firstId = first.snapshot().entryGeneration().id();
+        Runnable unlinkOne = manager.retainDeferredTraceMutation(firstId);
+        Runnable unlinkTwo = manager.retainDeferredTraceMutation(firstId);
+        ai.loomspan.testkit.TestSkillGenerations.activate(manager, fixture.generation());
+        var second = manager.capture(entry);
+        try (var oldOwner = first.lease(); var currentOwner = second.lease()) {
+            SkillGenerationManager.dispatch(manager.remove("default", second.snapshot().entryGeneration().id()));
+            assertThat(manager.namespaceSnapshots()).isEmpty();
+            ai.loomspan.testkit.TestSkillGenerations.activate(manager, ai.loomspan.testkit.TestSkillGenerations.empty());
+            oldOwner.close();
+            unlinkOne.run();
+            unlinkOne.run();
+            assertThat(manager.namespaceSnapshots().getFirst().priorGenerationsDrained()).isFalse();
+            currentOwner.close();
+            assertThat(manager.namespaceSnapshots().getFirst().priorGenerationsDrained()).isFalse();
+            unlinkTwo.run();
+            assertThat(manager.namespaceSnapshots().getFirst().priorGenerationsDrained()).isTrue();
+        } finally {
+            unlinkOne.run();
+            unlinkTwo.run();
+            manager.destroy();
+        }
     }
 
     @Test

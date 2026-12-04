@@ -34,7 +34,8 @@ public final class ObservabilityDtos
 
     public record NamespaceStatus(String namespace, String generationId,
             @JsonInclude(JsonInclude.Include.ALWAYS) String publicationVersion,
-            TracePersistencePolicy tracePersistencePolicy, String missionTimeout) {}
+            TracePersistencePolicy tracePersistencePolicy, String missionTimeout,
+            @JsonInclude(JsonInclude.Include.ALWAYS) boolean priorGenerationsDrained) {}
 
     public record NamespaceCatalog(String namespace, String instanceId, String generationId,
             @JsonInclude(JsonInclude.Include.ALWAYS) String publicationVersion, List<InvocationEntry> entries) {}

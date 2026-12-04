@@ -74,13 +74,14 @@ public final class ObservabilityActivationCoordinator implements AutoCloseable
     {
         @Override
         public Optional<RetainedArtifact> retainOrDelete(
-                Path activePath, Path completedPath, Instant finalizedAt, String traceId, String sessionId) throws IOException
+                Path activePath, Path completedPath, Instant finalizedAt, String traceId, String sessionId,
+                String generationId) throws IOException
         {
             ObservabilityRuntime current = runtime;
             return state.get() == State.ENABLED && current != null
-                    ? current.completionRetention().retainOrDelete(activePath, completedPath, finalizedAt, traceId, sessionId)
+                    ? current.completionRetention().retainOrDelete(activePath, completedPath, finalizedAt, traceId, sessionId, generationId)
                     : ImmediateCompletionRetention.INSTANCE.retainOrDelete(
-                            activePath, completedPath, finalizedAt, traceId, sessionId);
+                            activePath, completedPath, finalizedAt, traceId, sessionId, generationId);
         }
 
         @Override

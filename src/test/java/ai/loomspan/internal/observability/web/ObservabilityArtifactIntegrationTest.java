@@ -1,9 +1,12 @@
 package ai.loomspan.internal.observability.web;
 
 import ai.loomspan.internal.core.FinalizedTraceArtifact;
+import ai.loomspan.internal.core.CapturedNamespaceMetadata;
+import ai.loomspan.internal.core.SkillIdentity;
 import ai.loomspan.internal.core.TraceOutcome;
 import ai.loomspan.internal.core.TracePersistencePolicy;
 import ai.loomspan.internal.observability.ObservabilityActivationCoordinator;
+import ai.loomspan.internal.skill.SkillGenerationManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -50,6 +53,9 @@ class ObservabilityArtifactIntegrationTest
     @Autowired
     ObservabilityActivationCoordinator activation;
 
+    @Autowired
+    SkillGenerationManager generations;
+
     @org.junit.jupiter.api.io.TempDir
     Path tempDir;
 
@@ -59,18 +65,24 @@ class ObservabilityArtifactIntegrationTest
     {
         var runtime = activation.runtime().orElseThrow();
         String sessionId = "published-" + java.util.UUID.randomUUID();
-        var observation = runtime.observationFactory().create(sessionId, "default:entry");
-        var handle = new ai.loomspan.internal.runtime.trace.DefaultExecutionTraceHandle(
-                sessionId, "default:entry", new ai.loomspan.internal.core.CapturedNamespaceMetadata(
-                        "default", "generation", java.util.Map.of("default", "generation")), tempDir,
-                policy, runtime.clock(), observation, runtime.completionRetention());
-        String endpoint = ObservabilityApiPaths.TRACES + "/" + handle.snapshot().traceId() + "/artifact";
-        Path active = handle.tracePath();
-        handle.append(ai.loomspan.internal.core.TraceRecordType.MODEL_REQUEST_SENT, java.util.Map.of(), "exact request");
-        assertThat(send(endpoint, "application/x-ndjson").statusCode()).isEqualTo(404);
-        var artifact = handle.finalizeTrace(new ai.loomspan.internal.core.TraceCompletion(
-                TraceOutcome.SUCCEEDED, ai.loomspan.internal.runtime.usage.SessionUsageSnapshot.empty(), null,
-                java.util.Map.of())).orElseThrow();
+        String entry = "default:check-dns";
+        var observation = runtime.observationFactory().create(sessionId, entry);
+        var captured = generations.capture(SkillIdentity.parse(entry));
+        String endpoint;
+        Path active;
+        FinalizedTraceArtifact artifact;
+        try (var owner = captured.lease()) {
+            var handle = new ai.loomspan.internal.runtime.trace.DefaultExecutionTraceHandle(
+                    sessionId, entry, CapturedNamespaceMetadata.from(captured.snapshot()), tempDir,
+                    policy, runtime.clock(), observation, runtime.completionRetention());
+            endpoint = ObservabilityApiPaths.TRACES + "/" + handle.snapshot().traceId() + "/artifact";
+            active = handle.tracePath();
+            handle.append(ai.loomspan.internal.core.TraceRecordType.MODEL_REQUEST_SENT, java.util.Map.of(), "exact request");
+            assertThat(send(endpoint, "application/x-ndjson").statusCode()).isEqualTo(404);
+            artifact = handle.finalizeTrace(new ai.loomspan.internal.core.TraceCompletion(
+                    TraceOutcome.SUCCEEDED, ai.loomspan.internal.runtime.usage.SessionUsageSnapshot.empty(), null,
+                    java.util.Map.of())).orElseThrow();
+        }
         observation.close(new ai.loomspan.internal.runtime.observation.ObservationCompletionDisposition(
                 ai.loomspan.internal.runtime.observation.ObservationCompletionDisposition.Status.CORE_FINALIZATION_SUCCEEDED,
                 TraceOutcome.SUCCEEDED, runtime.clock().instant(), java.util.Optional.of(artifact)));
@@ -81,7 +93,7 @@ class ObservabilityArtifactIntegrationTest
         assertThat(response.headers().firstValueAsLong("Content-Length")).hasValue(artifact.sizeBytes());
         assertThat(response.headers().firstValue("Cache-Control")).hasValue("no-store");
         assertThat(response.headers().firstValue("Content-Type").orElseThrow()).contains("application/x-ndjson");
-        assertThat(response.headers().firstValue("Content-Disposition").orElseThrow()).contains(handle.snapshot().traceId());
+        assertThat(response.headers().firstValue("Content-Disposition").orElseThrow()).contains(artifact.traceId());
         assertThat(response.headers().firstValue(ObservabilityApiKeyFilter.INSTANCE_HEADER))
                 .hasValue(runtime.instanceId().toString());
         assertThat(active).doesNotExist();

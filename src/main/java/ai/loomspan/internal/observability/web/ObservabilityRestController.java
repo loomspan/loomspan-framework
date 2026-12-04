@@ -68,7 +68,7 @@ public final class ObservabilityRestController
                 runtime.configuration().getTraceCatalogMetadataTtl(), runtime.namespaces().stream()
                         .map(catalog -> new ObservabilityDtos.NamespaceStatus(catalog.namespace(), catalog.generationId(),
                                 catalog.publicationVersion(), catalog.tracePersistencePolicy(),
-                                secondsWithUnit(catalog.missionTimeout()))).toList())));
+                                secondsWithUnit(catalog.missionTimeout()), catalog.priorGenerationsDrained())).toList())));
     }
 
     private static String secondsWithUnit(Duration duration)

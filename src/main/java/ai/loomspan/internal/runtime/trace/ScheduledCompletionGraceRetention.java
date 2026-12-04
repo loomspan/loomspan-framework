@@ -22,6 +22,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 
 public final class ScheduledCompletionGraceRetention implements CompletionGraceRetention
 {
@@ -30,19 +31,22 @@ public final class ScheduledCompletionGraceRetention implements CompletionGraceR
     private final Duration grace;
     private final Clock clock;
     private final ScheduledExecutorService executor;
+    private final Function<String, Runnable> retainMutation;
     private final Map<Path, RetentionState> states = new HashMap<>();
     private final AtomicBoolean closed = new AtomicBoolean();
 
-    public ScheduledCompletionGraceRetention(Duration grace)
+    public ScheduledCompletionGraceRetention(Duration grace, Function<String, Runnable> retainMutation)
     {
         this(
                 grace,
                 Clock.systemUTC(),
                 Executors.newSingleThreadScheduledExecutor(runnable ->
-                        Thread.ofPlatform().daemon().name("loomspan-trace-grace").unstarted(runnable)));
+                        Thread.ofPlatform().daemon().name("loomspan-trace-grace").unstarted(runnable)),
+                retainMutation);
     }
 
-    ScheduledCompletionGraceRetention(Duration grace, Clock clock, ScheduledExecutorService executor)
+    ScheduledCompletionGraceRetention(Duration grace, Clock clock, ScheduledExecutorService executor,
+            Function<String, Runnable> retainMutation)
     {
         this.grace = Objects.requireNonNull(grace, "grace must not be null");
         if (grace.isNegative())
@@ -51,6 +55,7 @@ public final class ScheduledCompletionGraceRetention implements CompletionGraceR
         }
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
         this.executor = Objects.requireNonNull(executor, "executor must not be null");
+        this.retainMutation = Objects.requireNonNull(retainMutation, "retainMutation must not be null");
     }
 
     @Override
@@ -59,7 +64,8 @@ public final class ScheduledCompletionGraceRetention implements CompletionGraceR
             Path completedPath,
             Instant finalizedAt,
             String traceId,
-            String sessionId) throws IOException
+            String sessionId,
+            String generationId) throws IOException
     {
         Objects.requireNonNull(activePath, "activePath must not be null");
         Objects.requireNonNull(completedPath, "completedPath must not be null");
@@ -83,62 +89,79 @@ public final class ScheduledCompletionGraceRetention implements CompletionGraceR
                 Files.deleteIfExists(active);
                 return Optional.empty();
             }
-            state = new RetentionState(active, destination, traceId, sessionId, expiresAt, Files.size(active));
-            if (states.putIfAbsent(destination, state) != null)
+            if (states.containsKey(destination))
             {
                 throw new IllegalStateException("Completion retention already owns the exact artifact path");
             }
+            state = new RetentionState(active, destination, traceId, sessionId, expiresAt, Files.size(active),
+                    retainMutation.apply(generationId));
+            states.put(destination, state);
         }
         ScheduledFuture<?> future;
         try
         {
-            long delayNanos;
-            try
-            {
-                delayNanos = Math.max(0, Duration.between(Instant.now(clock), expiresAt).toNanos());
-            }
-            catch (ArithmeticException ex)
-            {
-                delayNanos = Long.MAX_VALUE;
-            }
-            future = executor.schedule(() -> expire(state), delayNanos, TimeUnit.NANOSECONDS);
+            future = executor.schedule(() -> expire(state), delayUntil(expiresAt), TimeUnit.NANOSECONDS);
         }
         catch (RejectedExecutionException ex)
         {
             synchronized (this)
             {
-                states.remove(destination, state);
-                state.closed = true;
+                // Only the still-live publisher can touch the active path after this.
+                cancelUnpublished(state);
                 Files.deleteIfExists(active);
             }
             return Optional.empty();
         }
+        catch (RuntimeException | Error ex)
+        {
+            synchronized (this)
+            {
+                cancelUnpublished(state);
+            }
+            throw ex;
+        }
         synchronized (this)
         {
             state.future = future;
-            if (closed.get() || states.get(destination) != state
-                    || !expiresAt.isAfter(Instant.now(clock)))
-            {
-                states.remove(destination, state);
-                state.closed = true;
-                future.cancel(false);
-                Files.deleteIfExists(active);
-                return Optional.empty();
-            }
             try
             {
+                if (closed.get() || state.closed || !expiresAt.isAfter(Instant.now(clock)))
+                {
+                    Files.deleteIfExists(active);
+                    return Optional.empty();
+                }
                 TraceFilePublication.publish(active, destination);
                 state.path = destination;
                 state.published = true;
+                return Optional.of(new RetainedArtifact(expiresAt, state.sizeBytes));
             }
-            catch (IOException ex)
+            finally
             {
-                states.remove(destination, state);
-                state.closed = true;
-                future.cancel(false);
-                throw ex;
+                if (!state.published) cancelUnpublished(state);
             }
-            return Optional.of(new RetainedArtifact(expiresAt, state.sizeBytes));
+        }
+    }
+
+    private long delayUntil(Instant expiresAt)
+    {
+        try
+        {
+            return Math.max(0, Duration.between(Instant.now(clock), expiresAt).toNanos());
+        }
+        catch (ArithmeticException ex)
+        {
+            return Long.MAX_VALUE;
+        }
+    }
+
+    // Called under the retention monitor, before an unpublished callback can claim IO.
+    private void cancelUnpublished(RetentionState state)
+    {
+        if (state.future != null) state.future.cancel(false);
+        if (states.remove(state.destination, state))
+        {
+            state.closed = true;
+            state.releaseMutation.run();
         }
     }
 
@@ -193,7 +216,6 @@ public final class ScheduledCompletionGraceRetention implements CompletionGraceR
 
     private void expire(RetentionState state)
     {
-        boolean delete;
         synchronized (this)
         {
             if (state.closed || states.get(state.destination) != state)
@@ -201,14 +223,18 @@ public final class ScheduledCompletionGraceRetention implements CompletionGraceR
                 return;
             }
             state.expired = true;
-            delete = state.readers == 0;
-            if (delete)
+            if (state.readers != 0) return;
+            state.closed = true;
+            states.remove(state.destination, state);
+            if (!state.published)
             {
-                state.closed = true;
-                states.remove(state.destination, state);
+                // The publisher can still touch the active path. Keep this unlink
+                // serialized with its in-progress publication.
+                delete(state);
+                return;
             }
-            if (delete) delete(state);
         }
+        delete(state);
     }
 
     private void releaseReader(RetentionState state)
@@ -249,6 +275,10 @@ public final class ScheduledCompletionGraceRetention implements CompletionGraceR
                     "Delayed trace deletion failed traceId={} sessionId={} exceptionClass={}",
                     state.traceId, state.sessionId, ex.getClass().getName());
         }
+        finally
+        {
+            state.releaseMutation.run();
+        }
     }
 
     @Override
@@ -261,11 +291,12 @@ public final class ScheduledCompletionGraceRetention implements CompletionGraceR
         states.values().forEach(state ->
         {
             state.closed = true;
-            if (!state.published) delete(state);
             if (state.future != null)
             {
                 state.future.cancel(false);
             }
+            if (state.published) state.releaseMutation.run();
+            else delete(state);
         });
         states.clear();
         executor.shutdownNow();
@@ -332,12 +363,14 @@ public final class ScheduledCompletionGraceRetention implements CompletionGraceR
         private final String sessionId;
         private final Instant expiresAt;
         private final long sizeBytes;
+        private final Runnable releaseMutation;
         private ScheduledFuture<?> future;
         private int readers;
         private boolean expired;
         private boolean closed;
 
-        private RetentionState(Path path, Path destination, String traceId, String sessionId, Instant expiresAt, long sizeBytes)
+        private RetentionState(Path path, Path destination, String traceId, String sessionId, Instant expiresAt,
+                long sizeBytes, Runnable releaseMutation)
         {
             this.path = path;
             this.destination = destination;
@@ -345,6 +378,7 @@ public final class ScheduledCompletionGraceRetention implements CompletionGraceR
             this.sessionId = sessionId;
             this.expiresAt = expiresAt;
             this.sizeBytes = sizeBytes;
+            this.releaseMutation = releaseMutation;
         }
 
         private boolean matches(FinalizedTraceArtifact artifact)

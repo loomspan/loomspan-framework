@@ -155,9 +155,9 @@ class ConsoleRestFixtureCorpusTest
         result.put("instance-status.json", new ObservabilityDtos.InstanceStatus(
                 "11111111-1111-4111-8111-111111111111", "1.0.0-beta.10-SNAPSHOT", OBSERVED, true,
                 3, 1, 1, TracePersistencePolicy.ONERROR, Duration.ofMinutes(15), Duration.ofHours(24), List.of(
-                        new ObservabilityDtos.NamespaceStatus("default", "generation-fixture", null, TracePersistencePolicy.ONERROR, "60s"),
-                        new ObservabilityDtos.NamespaceStatus("empty", "generation-empty", "P7", TracePersistencePolicy.ALWAYS, "70.125s"),
-                        new ObservabilityDtos.NamespaceStatus("unlabeled", "generation-unlabeled", null, TracePersistencePolicy.NEVER, "45s"))));
+                        new ObservabilityDtos.NamespaceStatus("default", "generation-fixture", null, TracePersistencePolicy.ONERROR, "60s", false),
+                        new ObservabilityDtos.NamespaceStatus("empty", "generation-empty", "P7", TracePersistencePolicy.ALWAYS, "70.125s", true),
+                        new ObservabilityDtos.NamespaceStatus("unlabeled", "generation-unlabeled", null, TracePersistencePolicy.NEVER, "45s", true))));
         result.put("namespace-catalog.json", namespaceCatalogFixture());
         result.put("skills-page.json", new ObservabilityDtos.Page<>(List.of(skill,
                 new ObservabilityDtos.SkillSummary("default:fetch-dns", "default", "fetch-dns", "JAVA", "YAML", "classpath:/skills/fetch-dns.yaml", "default:fetch-dns",

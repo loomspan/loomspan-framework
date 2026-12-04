@@ -61,24 +61,29 @@ class FrameworkExecutionLifecycleTest
             finally { child.lifecycle().owningReturned(); }
         });
         assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
+        ai.loomspan.testkit.TestSkillGenerations.activate(manager, fixture.generation());
+        assertThat(manager.namespaceSnapshots().getFirst().priorGenerationsDrained()).isFalse();
         ai.loomspan.testkit.TestSkillGenerations.activate(manager, ai.loomspan.testkit.TestSkillGenerations.empty());
-        assertThat(retired).isEmpty();
+        assertThat(manager.namespaceSnapshots().getFirst().priorGenerationsDrained()).isFalse();
+        assertThat(retired).doesNotContain(oldId);
 
         parent.lifecycle().closeNow();
         child.lifecycle().frameworkCutoff(System.nanoTime());
         child.lifecycle().closeNow();
         root.completeExecution();
-        assertThat(retired).isEmpty();
+        assertThat(retired).doesNotContain(oldId);
         parent.lifecycle().owningReturned();
-        assertThat(retired).isEmpty();
+        assertThat(retired).doesNotContain(oldId);
         physicalWorker.interrupt();
-        assertThat(retired).isEmpty();
+        assertThat(retired).doesNotContain(oldId);
+        assertThat(manager.namespaceSnapshots().getFirst().priorGenerationsDrained()).isFalse();
         release.countDown();
         physicalWorker.join(Duration.ofSeconds(2));
         assertThat(physicalWorker.isAlive()).isFalse();
-        assertThat(retired).containsExactly(oldId);
+        assertThat(retired).contains(oldId).hasSize(2);
+        assertThat(manager.namespaceSnapshots().getFirst().priorGenerationsDrained()).isTrue();
         root.completeExecution();
-        assertThat(retired).containsExactly(oldId);
+        assertThat(retired).contains(oldId).hasSize(2);
         lifecycle.destroy();
     }
 
@@ -222,13 +227,19 @@ class FrameworkExecutionLifecycleTest
         var context = new StaticApplicationContext();
         var executor = Executors.newSingleThreadExecutor();
         var lifecycle = new FrameworkExecutionLifecycle(context, Duration.ofSeconds(1), executor);
-        var root = lifecycle.admitRoot();
+        var fixture = new TestCapabilityRegistry();
+        fixture.register("default:leaf", ai.loomspan.testkit.TestSkillGenerations.leaf());
+        var manager = fixture.manager();
+        var root = lifecycle.admitRoot(manager.capture(SkillIdentity.parse("default:leaf")).lease());
+        ai.loomspan.testkit.TestSkillGenerations.activate(manager, ai.loomspan.testkit.TestSkillGenerations.empty());
+        assertThat(manager.namespaceSnapshots().getFirst().priorGenerationsDrained()).isFalse();
 
         root.close();
         root.close();
 
         assertThat(root.claimExecution()).isFalse();
         assertThat(lifecycle.activeRootCount()).isZero();
+        assertThat(manager.namespaceSnapshots().getFirst().priorGenerationsDrained()).isTrue();
         lifecycle.destroy();
     }
 

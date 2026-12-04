@@ -18,7 +18,8 @@ public enum ImmediateCompletionRetention implements CompletionGraceRetention
             Path completedPath,
             Instant finalizedAt,
             String traceId,
-            String sessionId) throws IOException
+            String sessionId,
+            String generationId) throws IOException
     {
         Files.deleteIfExists(activePath);
         return Optional.empty();

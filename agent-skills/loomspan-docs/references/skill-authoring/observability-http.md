@@ -75,11 +75,20 @@ cross-namespace skill calls. Observation and configuration use independent acces
 `GET /_loomspan/observability/v1/instance` returns the current process `instanceId`
 and a required `namespaces` array, sorted by namespace. Every installed namespace,
 including Private and empty namespaces, has one row with required `namespace`,
-`generationId`, `publicationVersion` and `tracePersistencePolicy`. Policy is always
+`generationId`, `publicationVersion`, `tracePersistencePolicy`, `missionTimeout`,
+and `priorGenerationsDrained`. Policy is always
 present and is `NEVER`, `ONERROR` or `ALWAYS`, including when the publication version
 is null. It is the effective policy of that namespace's active runtime. The version
 is the exact supplied string or JSON null when omitted. A supplied empty string is distinct from null. The array
 is empty when every namespace has been removed.
+
+`priorGenerationsDrained` is a JSON boolean for that namespace's listed
+generation on the authenticated JVM. It becomes true once all work admitted
+under every earlier generation has finished or been released and all of its
+trace writes, renames and deferred removals have finished. It includes pending
+admissions before active execution registration and physical child work. Once
+true for that generation, earlier work cannot resume writing. Work in an
+unrelated namespace is independent.
 
 The host labels a complete documents-and-configuration publication at preparation
 and defines its meaning across engines. Active ID, label and policy come from one

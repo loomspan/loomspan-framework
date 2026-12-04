@@ -57,6 +57,7 @@ public final class SkillGenerationManager implements SmartInitializingSingleton,
     private boolean destroyed;
     private final Object generationMonitor = new Object();
     private final Map<String, PublishedGeneration> published = new HashMap<>();
+    private final Map<String, DeferredTraceMutations> deferredTraceMutations = new HashMap<>();
     private final List<Registration> retirementListeners = new ArrayList<>();
     private volatile BooleanSupplier deliveryEnabled = () -> true;
     // A counter guarantees no reuse within this manager; the namespace avoids coupling to another instance.
@@ -179,14 +180,54 @@ public final class SkillGenerationManager implements SmartInitializingSingleton,
                     generation.namespace(), generation.id(), generation.skillCatalog().publicationVersion().orElse(null),
                     generation.runtime() == null ? TracePersistencePolicy.ONERROR : generation.runtime().tracePersistence(),
                     generation.runtime() == null ? new LoomspanProperties.Session().getMissionTimeout()
-                            : generation.runtime().properties().getSession().getMissionTimeout()))
+                            : generation.runtime().properties().getSession().getMissionTimeout(),
+                    priorGenerationsDrained(generation)))
                     .toList();
         }
         return snapshots.stream().sorted(Comparator.comparing(NamespaceSnapshot::namespace)).toList();
     }
 
     public record NamespaceSnapshot(String namespace, String generationId, String publicationVersion,
-            TracePersistencePolicy tracePersistencePolicy, Duration missionTimeout) {}
+            TracePersistencePolicy tracePersistencePolicy, Duration missionTimeout, boolean priorGenerationsDrained) {}
+
+    // All tracked generations other than the installed generation were previously published.
+    private boolean priorGenerationsDrained(SkillGeneration current)
+    {
+        return published.values().stream().noneMatch(state -> state.superseded && state.owners != 0
+                && state.generation.namespace().equals(current.namespace()))
+                && deferredTraceMutations.entrySet().stream().noneMatch(entry -> !entry.getKey().equals(current.id())
+                && entry.getValue().namespace.equals(current.namespace()));
+    }
+
+    /** Called during trace finalization while the root still owns its entry generation. */
+    public Runnable retainDeferredTraceMutation(String generationId)
+    {
+        synchronized (generationMonitor)
+        {
+            var owner = published.get(generationId);
+            if (owner == null || owner.owners == 0)
+                throw new IllegalStateException("Deferred trace mutation requires an owned generation");
+            var mutations = deferredTraceMutations.computeIfAbsent(generationId,
+                    ignored -> new DeferredTraceMutations(owner.generation.namespace()));
+            mutations.count++;
+            var released = new AtomicBoolean();
+            return () -> {
+                if (!released.compareAndSet(false, true)) return;
+                synchronized (generationMonitor)
+                {
+                    if (--mutations.count == 0) deferredTraceMutations.remove(generationId);
+                }
+            };
+        }
+    }
+
+    private static final class DeferredTraceMutations
+    {
+        private final String namespace;
+        private int count;
+
+        private DeferredTraceMutations(String namespace) { this.namespace = namespace; }
+    }
 
     /** Immutable independently usable metadata; no runtime/client/invoker is read during validation. */
     public record PreparationView(String namespace, String baseId, Map<String, SkillGeneration> namespaces) {}

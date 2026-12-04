@@ -10,7 +10,8 @@ import java.util.Optional;
 
 public interface CompletionGraceRetention extends AutoCloseable
 {
-    Optional<RetainedArtifact> retainOrDelete(Path activePath, Path completedPath, Instant finalizedAt, String traceId, String sessionId)
+    Optional<RetainedArtifact> retainOrDelete(Path activePath, Path completedPath, Instant finalizedAt, String traceId,
+            String sessionId, String generationId)
             throws IOException;
 
     Optional<ArtifactLease> acquire(FinalizedTraceArtifact artifact) throws IOException;

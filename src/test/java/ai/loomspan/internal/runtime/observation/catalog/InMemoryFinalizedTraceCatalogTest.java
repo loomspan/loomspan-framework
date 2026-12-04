@@ -153,7 +153,7 @@ class InMemoryFinalizedTraceCatalogTest
         MutableClock clock = new MutableClock(Instant.parse("2026-07-24T12:00:00Z"));
         Path file = Files.writeString(tempDir.resolve("acquired.ndjson"), "{}\n");
         try (ScheduledCompletionGraceRetention retention =
-                     new ScheduledCompletionGraceRetention(Duration.ofMinutes(5));
+                     new ScheduledCompletionGraceRetention(Duration.ofMinutes(5), ignored -> () -> {});
              InMemoryFinalizedTraceCatalog catalog =
                      new InMemoryFinalizedTraceCatalog(Duration.ofMinutes(5), clock, retention))
         {

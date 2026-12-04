@@ -143,7 +143,8 @@ public final class ObservabilityRouteRegistrar implements SmartInitializingSingl
         ObservabilityArtifactDelivery artifactDelivery = null;
         try
         {
-            grace = new ScheduledCompletionGraceRetention(configuration.getCompletionGraceTtl());
+            grace = new ScheduledCompletionGraceRetention(configuration.getCompletionGraceTtl(),
+                    generations::retainDeferredTraceMutation);
             traces = new InMemoryFinalizedTraceCatalog(
                     configuration.getTraceCatalogMetadataTtl(), clock, grace);
             delivery = new ObservabilityActivityDelivery(instanceId.toString(), replay, live, dtoMapper, json);

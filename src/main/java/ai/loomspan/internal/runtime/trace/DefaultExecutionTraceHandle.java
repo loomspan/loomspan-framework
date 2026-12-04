@@ -288,7 +288,8 @@ public final class DefaultExecutionTraceHandle implements ExecutionTraceHandle
             {
                 Optional<CompletionGraceRetention.RetainedArtifact> retained =
                         completionGraceRetention.retainOrDelete(
-                                activePath, completedPath, completedRecord.timestamp(), traceId, sessionId);
+                                activePath, completedPath, completedRecord.timestamp(), traceId, sessionId,
+                                namespaceMetadata.generationId());
                 if (retained.isEmpty())
                 {
                     finalizedArtifact = Optional.empty();

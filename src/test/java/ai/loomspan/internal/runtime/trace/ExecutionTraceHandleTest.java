@@ -197,7 +197,8 @@ class ExecutionTraceHandleTest {
         }
         var retainedPath = new java.util.concurrent.atomic.AtomicReference<Path>();
         CompletionGraceRetention retention = new CompletionGraceRetention() {
-            public java.util.Optional<RetainedArtifact> retainOrDelete(Path path, Path completedPath, Instant finalizedAt, String traceId, String sessionId)
+            public java.util.Optional<RetainedArtifact> retainOrDelete(Path path, Path completedPath, Instant finalizedAt,
+                    String traceId, String sessionId, String generationId)
                     throws IOException {
                 TraceFilePublication.publish(path, completedPath);
                 retainedPath.set(completedPath);
@@ -358,7 +359,7 @@ class ExecutionTraceHandleTest {
                     Path completedPath,
                     Instant finalizedAt,
                     String traceId,
-                    String sessionId) throws IOException {
+                    String sessionId, String generationId) throws IOException {
                 long sizeBytes = Files.size(artifactPath);
                 TraceFilePublication.publish(artifactPath, completedPath);
                 Files.delete(completedPath);

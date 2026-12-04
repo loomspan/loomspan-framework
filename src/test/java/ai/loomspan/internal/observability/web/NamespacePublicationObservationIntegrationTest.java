@@ -2,7 +2,10 @@ package ai.loomspan.internal.observability.web;
 
 import ai.loomspan.api.ExecutionConfiguration;
 import ai.loomspan.api.NamespaceVisibility;
+import ai.loomspan.api.SkillDocument;
 import ai.loomspan.api.SkillReloader;
+import ai.loomspan.internal.core.SkillIdentity;
+import ai.loomspan.internal.skill.SkillGenerationManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -35,6 +38,7 @@ class NamespacePublicationObservationIntegrationTest
             var snapshot = read(context);
             assertPublication(snapshot, "default", reloader.snapshot("default").generationId(), null);
             assertPublication(snapshot, "empty", installed.generationId(), "P1");
+            assertDrained(snapshot, "empty", true);
             assertPolicy(snapshot, "default", "ONERROR");
             assertPolicy(snapshot, "empty", "ALWAYS");
             assertThat(snapshot.path("tracePersistencePolicy").asString()).isEqualTo("ONERROR");
@@ -70,12 +74,69 @@ class NamespacePublicationObservationIntegrationTest
         return new ExecutionConfiguration("loomspan: {execution-trace: {persistence: " + value + "}}");
     }
 
+    @Test
+    void instanceReportsPendingPriorGenerationThroughTwoPublications() throws Exception
+    {
+        try (var context = engine()) {
+            var reloader = context.getBean(SkillReloader.class);
+            var manager = context.getBean(SkillGenerationManager.class);
+            var documents = List.of(new SkillDocument("entry.yaml", """
+                    name: leaf
+                    description: A leaf
+                    model: test
+                    prompt: Return true.
+                    """));
+            var configuration = new ExecutionConfiguration("""
+                    loomspan:
+                      connections:
+                        local:
+                          driver: openai
+                          api-key: fixture
+                          base-url: http://127.0.0.1:1/v1
+                      models:
+                        test:
+                          connection: local
+                          provider-model: test-model
+                    """);
+            var first = reloader.prepare("sales", "P1", documents, configuration, NamespaceVisibility.PRIVATE);
+            reloader.publish(first);
+            var captured = manager.capture(SkillIdentity.parse("sales:leaf"));
+            try (var owner = captured.lease()) {
+                var second = reloader.prepare("sales", "P2", documents, configuration, NamespaceVisibility.PRIVATE);
+                reloader.publish(second);
+                var intermediate = read(context);
+                assertPublication(intermediate, "sales", second.generationId(), "P2");
+                assertDrained(intermediate, "sales", false);
+                var empty = reloader.prepare("sales", "P3", List.of(), EMPTY, NamespaceVisibility.PRIVATE);
+                reloader.publish(empty);
+                var last = read(context);
+                assertPublication(last, "sales", empty.generationId(), "P3");
+                assertDrained(last, "sales", false);
+                assertDrained(last, "default", true);
+            }
+            assertDrained(read(context), "sales", true);
+        }
+    }
+
     private static void assertPolicy(JsonNode instance, String namespace, String policy)
     {
         for (var row : instance.path("namespaces")) {
             if (row.path("namespace").asString().equals(namespace)) {
                 assertThat(row.has("tracePersistencePolicy")).isTrue();
                 assertThat(row.path("tracePersistencePolicy").asString()).isEqualTo(policy);
+                return;
+            }
+        }
+        throw new AssertionError("Missing namespace " + namespace);
+    }
+
+    private static void assertDrained(JsonNode instance, String namespace, boolean expected)
+    {
+        for (var row : instance.path("namespaces")) {
+            if (row.path("namespace").asString().equals(namespace)) {
+                var drained = row.path("priorGenerationsDrained");
+                assertThat(drained.isBoolean()).as("%s drain is a JSON boolean", namespace).isTrue();
+                assertThat(drained.asBoolean()).isEqualTo(expected);
                 return;
             }
         }
