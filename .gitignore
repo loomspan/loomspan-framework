@@ -1,11 +1,5 @@
 # Maven
 target/
-!loomspan-console/internal/target/
-!loomspan-console/internal/target/**
-!loomspan-console/web/src/target/
-!loomspan-console/web/src/target/**
-!loomspan-console/browser-fixtures/target/
-!loomspan-console/browser-fixtures/target/**
 *.jar
 *.war
 *.zip
@@ -59,17 +53,6 @@ logs/
 __pycache__/
 *.py[cod]
 /skills-ref-validation/.venv/
-
-# loomspan Console build outputs
-loomspan-console/web/node_modules/
-loomspan-console/mcp-conformance/node_modules/
-loomspan-console/web/coverage/
-loomspan-console/web/test-results/
-loomspan-console/web/playwright-report/
-loomspan-console/internal/webassets/generated/*
-!loomspan-console/internal/webassets/generated/embed-placeholder.txt
-loomspan-console/build/
-loomspan-console/dist/
 
 # Go test binaries
 *.test.exe

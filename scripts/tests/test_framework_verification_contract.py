@@ -10,6 +10,15 @@ JSLT_SETUP = "run: ./ai/scripts/install-jslt.ps1"
 
 
 class FrameworkVerificationContractTest(unittest.TestCase):
+    def test_duplicate_console_and_workflows_are_retired(self) -> None:
+        for path in (
+            ROOT / "loomspan-console",
+            WORKFLOWS / "console-ci.yml",
+            WORKFLOWS / "console-release.yml",
+        ):
+            with self.subTest(path=path.relative_to(ROOT)):
+                self.assertFalse(path.exists())
+
     def test_framework_ci_runs_root_verification_with_pinned_tools(self) -> None:
         workflow = (WORKFLOWS / "framework-ci.yml").read_text(encoding="utf-8")
         for required in (

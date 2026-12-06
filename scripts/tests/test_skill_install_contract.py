@@ -85,7 +85,6 @@ class SkillInstallContractTest(unittest.TestCase):
                 self.assertEqual("framework", marker(path, "loomspan-component"))
                 self.assertEqual(version, marker(path, "loomspan-version"))
         self.assertFalse((ROOT / "agent-skills/bootstrap/SKILL.md").exists())
-        self.assertFalse((ROOT / "loomspan-console/agent-skills/loomspan/SKILL.md").exists())
 
     def test_fixture_components_are_independent_and_complete(self):
         source = FIXTURES / "sources"

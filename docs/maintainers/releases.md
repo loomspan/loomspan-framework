@@ -43,9 +43,8 @@ release. Publication requires explicit maintainer authorization.
 
 ## Tag, publish and confirm
 
-Retire the legacy Console tag publisher in PR 2.5.14 before pushing a Framework
-release tag. After release authorization, create and push the tag from the clean,
-committed release worktree:
+Framework release tags publish the Maven starter. After release authorization,
+create and push the tag from the clean, committed release worktree:
 
 ```bash
 python scripts/loomspan_version.py tag <release-version>

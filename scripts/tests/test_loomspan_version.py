@@ -49,33 +49,6 @@ def write_fixture(root: Path, version: str) -> None:
 
 
 class VersionCommandTest(unittest.TestCase):
-    def test_version_change_preserves_legacy_console_tree(self) -> None:
-        with tempfile.TemporaryDirectory() as name:
-            root = Path(name).resolve()
-            write_fixture(root, "8.7.6-SNAPSHOT")
-            originals = {
-                "agent-skills/loomspan-console/SKILL.md":
-                    b'---\nname: loomspan-console\nmetadata:\n  loomspan-version: "8.7.6-SNAPSHOT"\n---\n',
-                "README.md": b"8.7.6-SNAPSHOT\n",
-                "agent-evals/fixtures.json": b'{"fixtures":[],"version":"8.7.6-SNAPSHOT"}\n',
-                "agent-evals/cases/example.json": b'{"fixtures":[],"version":"8.7.6-SNAPSHOT"}\n',
-                "agent-evals/results/2000-01-01/skill-package/SKILL.md":
-                    b'loomspan-version: "8.7.6-SNAPSHOT"\n',
-            }
-            legacy = root / "loomspan-console"
-            for name, data in originals.items():
-                path = legacy / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(data)
-            run_git(root, "add", ".")
-            run_git(root, "commit", "-qm", "historical evidence")
-            changed = versioning.set_version(root, "8.7.6-beta.1")
-            for name, data in originals.items():
-                path = legacy / name
-                self.assertNotIn(path, changed)
-                self.assertEqual(data, path.read_bytes())
-            self.assertEqual("8.7.6-beta.1", versioning.check_consistency(root))
-
     def test_check_and_set_without_console_tree(self) -> None:
         with tempfile.TemporaryDirectory() as name:
             root = Path(name).resolve()

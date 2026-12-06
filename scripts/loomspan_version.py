@@ -121,8 +121,7 @@ def require_clean_worktree(root: Path) -> None:
 
 
 def tracked_text_files_containing(root: Path, value: str) -> tuple[Path, ...]:
-    result = _git(root, ["grep", "-Il", "-F", "-e", value, "--", ".",
-                         ":(exclude)loomspan-console/**"], check=False)
+    result = _git(root, ["grep", "-Il", "-F", "-e", value, "--", "."], check=False)
     if result.returncode not in (0, 1):
         raise VersionCommandError(result.stderr.strip() or "Cannot inspect tracked version files")
     return tuple(root / line for line in result.stdout.splitlines() if line)
