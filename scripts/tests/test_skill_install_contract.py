@@ -1,4 +1,5 @@
-"""Source/fixture integrity only. Markdown decisions require the separate agent replay."""
+"""Source and fixture integrity. Markdown decisions require the separate replay."""
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -12,11 +13,14 @@ FRAMEWORK_SKILLS = (
     "agent-skills/loomspan-docs",
     "agent-skills/loomspan-install",
 )
-HISTORICAL_FRAMEWORK_FIXTURE_SKILLS = {
-    "agent-skills/loomspan": "framework",
-    "agent-skills/loomspan-docs": "framework",
-    "agent-skills/loomspan-install": "framework",
-    "loomspan-console/agent-skills/loomspan-console": "console",
+CLOUD_SKILL = "platform/agent-skills/loomspan-console"
+CONSOLE_SKILL_FILES = {
+    "SKILL.md",
+    "references/common-failure-patterns.md",
+    "references/debugging-playbooks.md",
+    "references/evidence-and-confidence.md",
+    "references/mcp-tool-guide.md",
+    "references/runtime-model.md",
 }
 
 
@@ -29,6 +33,48 @@ def marker(path, name):
 
 
 class SkillInstallContractTest(unittest.TestCase):
+    def test_console_source_is_selected_from_cloud(self):
+        installer = (ROOT / "agent-skills/loomspan-install/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn(f"{CLOUD_SKILL}/", installer)
+        sources = FIXTURES / "sources"
+        for framework_source in (sources / "framework").iterdir():
+            legacy = framework_source / "loomspan-console"
+            self.assertFalse(any(path.is_file() for path in legacy.rglob("*")))
+
+        cloud = sources / "cloud"
+        snapshots = [source for source in cloud.iterdir() if re.fullmatch(r"[a-f0-9]{40}", source.name)]
+        self.assertEqual(1, len(snapshots))
+        snapshot = snapshots[0]
+        self.assertEqual({"v5.1.0", snapshot.name}, {source.name for source in cloud.iterdir()})
+        for source, version in ((cloud / "v5.1.0", "5.1.0"), (snapshot, "5.2.0-SNAPSHOT")):
+            with self.subTest(version=version):
+                self.assertEqual(version + "\n", (source / "platform/VERSION").read_text(encoding="utf-8"))
+                self.assert_console_skill(source / CLOUD_SKILL, version, installer)
+
+        packaged = sources / "package/5.1.0/skills/loomspan-console"
+        self.assert_console_skill(packaged, "5.1.0", installer)
+        for name in sorted(CONSOLE_SKILL_FILES):
+            self.assertEqual((cloud / "v5.1.0" / CLOUD_SKILL / name).read_bytes(), (packaged / name).read_bytes())
+
+        lock = json.loads((snapshot / "platform/framework-inputs.lock").read_text(encoding="utf-8"))
+        self.assertRegex(lock["commit"], r"^[a-f0-9]{40}$")
+        pom = (sources / "framework" / lock["commit"] / "pom.xml").read_bytes()
+        self.assertEqual(lock["files"]["pom.xml"], hashlib.sha256(pom).hexdigest())
+        self.assertEqual("4.5.0", ET.fromstring(pom).findtext("version"))
+
+    def assert_console_skill(self, folder, version, installer):
+        files = {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
+        self.assertEqual(CONSOLE_SKILL_FILES, files)
+        self.assertFalse(any(path.is_symlink() for path in folder.rglob("*")))
+        manifest = folder / "SKILL.md"
+        self.assertEqual(folder.name, marker(manifest, "name"))
+        self.assertEqual("console", marker(manifest, "loomspan-component"))
+        self.assertEqual(version, marker(manifest, "loomspan-version"))
+        content = manifest.read_text(encoding="utf-8")
+        for name in sorted(files - {"SKILL.md"}):
+            self.assertIn(f"`{Path(name).name}`", installer)
+            self.assertIn(f"]({name})", content)
+
     def test_current_family_metadata_and_replaced_paths(self):
         pom = ET.parse(ROOT / "pom.xml").getroot()
         version = pom.findtext("{http://maven.apache.org/POM/4.0.0}version")
@@ -47,11 +93,11 @@ class SkillInstallContractTest(unittest.TestCase):
         self.assertEqual("2.3.0", sidecar.findtext("version"))
         self.assertEqual("${loomspan.version}", sidecar.findtext("dependencies/dependency/version"))
         self.assertEqual("4.5.0", sidecar.findtext("properties/loomspan.version"))
-        for relative, component in HISTORICAL_FRAMEWORK_FIXTURE_SKILLS.items():
+        for relative in FRAMEWORK_SKILLS:
             if relative.endswith("loomspan-install"):
                 continue
             path = source / "framework/v4.5.0" / relative / "SKILL.md"
-            self.assertEqual(component, marker(path, "loomspan-component"))
+            self.assertEqual("framework", marker(path, "loomspan-component"))
             self.assertEqual("4.5.0", marker(path, "loomspan-version"))
         sidecar_skill = source / "sidecar/v2.3.0/agent-skills/loomspan-sidecar-authoring/SKILL.md"
         self.assertEqual("sidecar", marker(sidecar_skill, "loomspan-component"))
@@ -73,12 +119,24 @@ class SkillInstallContractTest(unittest.TestCase):
             self.assertTrue((FIXTURES / "projects" / case["project"]).is_dir())
             self.assertNotIn("expected", case)
             self.assertTrue(case["request"])
+            for path in [*case.get("unavailable", []), *case.get("file_overrides", {})]:
+                self.assertTrue((FIXTURES / path).is_file(), path)
+            for ref_key in ("resolved_refs", "source_overrides_after_resolve"):
+                for source in case.get(ref_key, {}).values():
+                    self.assertTrue((FIXTURES / "sources" / source).is_dir(), source)
+            console = case.get("console", {})
+            if "package_skill" in console:
+                self.assertTrue((FIXTURES / "sources" / console["package_skill"] / "SKILL.md").is_file())
+            if "build_source_ref" in console:
+                key = f"cloud/{console['build_source_ref']}"
+                resolved = case["resolved_refs"][key]
+                self.assertRegex(resolved, r"^cloud/[a-f0-9]{40}$")
+                self.assertNotEqual(resolved, case["source_overrides_after_resolve"][key])
         self.assertFalse((FIXTURES / "projects/sidecar/pom.xml").exists())
 
     def test_negative_sources_have_intended_defects(self):
         source = FIXTURES / "sources/framework"
         self.assertFalse((source / "v4.4.0/agent-skills/loomspan/SKILL.md").exists())
-        self.assertFalse((source / "v4.4.0/loomspan-console/agent-skills/loomspan-console/SKILL.md").exists())
         self.assertEqual("sidecar", marker(source / "wrong-marker/agent-skills/loomspan-docs/SKILL.md", "loomspan-component"))
         self.assertEqual("4.6.0-SNAPSHOT", ET.parse(source / "main/pom.xml").getroot().findtext("version"))
         chained = ET.parse(FIXTURES / "projects/java-chain/pom.xml").getroot()

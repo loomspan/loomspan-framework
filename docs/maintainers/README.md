@@ -11,9 +11,9 @@ define the contributor workflow.
 | Task | Instructions and executable authority | Verification |
 | --- | --- | --- |
 | Java implementation or supported API | Root guidance, `src/`, and root `pom.xml`. Only the architecture test's allowlisted `ai.loomspan.api` types and exact approved `ai.loomspan.api.extensions.v1` types are supported application API; Loomspan exposes no supported Java SPI or internal bean-replacement contract. | Run focused tests and `LoomspanPublicSurfaceArchitectureTest` after production-type changes. Run supported-surface tests for API changes. |
-| Console implementation or packaging | [Console guidance](../../loomspan-console/AGENTS.md) and [build instructions](../../loomspan-console/README.md). Console is an independent Go module with an embedded React application. | Use the affected subtree's checks; Java `mvn test` does not build or verify Console. |
+| Console implementation or packaging | The Go Console and its build and release guidance live in [Loomspan Cloud](https://github.com/loomspan/loomspan-cloud). | Run the Cloud build and verification commands against the pinned Framework input. |
 | Documentation or Agent Skill references | [Documentation placement](../README.md#documentation-placement), matching source and named tests. Keep one authoritative contract and link to it. | Check local links, heading targets, examples, version consistency and any affected skill validation. |
-| Versioning and publication | [Release procedure](releases.md), the version script, and the two release workflows. | Verify the exact release commit and both publication outcomes. |
+| Versioning and publication | [Framework release procedure](releases.md), the version script, and the Maven Central workflow. | Verify the exact Framework release commit and Maven Central publication. |
 
 Documentation is AI first and human readable. Give assistants task entrypoints,
 exact prerequisites, source/version boundaries and observable completion criteria.

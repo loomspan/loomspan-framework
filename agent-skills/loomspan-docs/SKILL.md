@@ -72,8 +72,10 @@ source cannot be inspected, explain the remaining uncertainty.
 - The bundled `skill-authoring` set covers authoring semantics and design. The
   `java-api` set documents the closed supported application-facing Java
   surface. Neither set creates a Loomspan SPI or bean-replacement contract.
-- Use the separately installed `loomspan-console` skill and configured Loomspan
-  Console MCP connection for live runtime status, traces, failures, or usage.
+- Use `loomspan-console` matching the installed Cloud Console product version
+  and a configured Console MCP connection for live runtime status, traces,
+  failures, or usage. The Cloud download includes the skill. Follow
+  `loomspan-install` for separate installation from the exact Cloud source.
 - Treat repository paths and implementation anchors in the references as
   source-investigation hints. Do not assume an installed consumer project
   contains the Loomspan framework source tree.

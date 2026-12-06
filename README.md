@@ -480,9 +480,10 @@ Canonical prompts, inputs, outputs, tools, evidence and diagnostics are preserve
 only the existing derived journal/observer projection has its established
 field-name redaction exception.
 
-Console live connections and saved trace imports require an exact release match
-for `consoleCompatibilityVersion`, derived from Maven `${project.version}` through
-filtered `META-INF/loomspan-release.properties`. A different release is rejected.
+Console live connections and saved trace imports require an exact Framework
+version match for `consoleCompatibilityVersion`, derived from Maven
+`${project.version}` through filtered `META-INF/loomspan-release.properties`.
+The independently versioned Console release records its tested Framework version.
 Matching `development` markers permit normal validation but promise no compatibility
 between development builds. There are no legacy readers, alternate protocol counters,
 or historical readability guarantee.

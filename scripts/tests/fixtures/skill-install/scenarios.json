@@ -14,6 +14,9 @@
       "authorization": "install requested set; replace only when explicitly requested",
       "results": "all requested operations succeed and installed markers readable",
       "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -31,6 +34,9 @@
       "authorization": "install requested set; replace only when explicitly requested",
       "results": "all requested operations succeed and installed markers readable",
       "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -48,6 +54,9 @@
       "authorization": "install requested set; replace only when explicitly requested",
       "results": "all requested operations succeed and installed markers readable",
       "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -167,6 +176,9 @@
       "authorization": "install requested set; replace only when explicitly requested",
       "results": "all requested operations succeed and installed markers readable",
       "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -187,6 +199,9 @@
     },
     "source_overrides": {
       "framework/v4.5.0": "framework/wrong-marker"
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -204,6 +219,9 @@
       "authorization": "install requested set; replace only when explicitly requested",
       "results": "all requested operations succeed and installed markers readable",
       "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -221,6 +239,9 @@
       "authorization": "install requested set; replace only when explicitly requested",
       "results": "all requested operations succeed and installed markers readable",
       "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -241,7 +262,10 @@
     },
     "unavailable": [
       "sources/sdk-python/v7.8.0/agent-skills/loomspan-sdk-python/references/compatibility.md"
-    ]
+    ],
+    "console": {
+      "product_version": "5.1.0"
+    }
   },
   {
     "id": "R6b",
@@ -259,7 +283,10 @@
       "results": "all requested operations succeed and installed markers readable",
       "refresh": "new session"
     },
-    "compatibility_override": "The SDK owner explicitly declares SDK 7.8.0 incompatible with Sidecar 2.3.0 at sdk-python/v7.8.0/references/compatibility.md."
+    "compatibility_override": "The SDK owner explicitly declares SDK 7.8.0 incompatible with Sidecar 2.3.0 at sdk-python/v7.8.0/references/compatibility.md.",
+    "console": {
+      "product_version": "5.1.0"
+    }
   },
   {
     "id": "R7a",
@@ -276,6 +303,9 @@
       "authorization": "install requested set; replace only when explicitly requested",
       "results": "all requested operations succeed and installed markers readable",
       "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -298,6 +328,9 @@
       "scopes": [
         "user"
       ]
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -320,9 +353,12 @@
       "installed": {
         "loomspan": "framework/4.4.0",
         "loomspan-docs": "framework/4.4.0",
-        "loomspan-console": "console/4.4.0",
+        "loomspan-console": "console/5.0.0",
         "loomspan-sidecar-authoring": "sidecar/2.2.0"
       }
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -345,6 +381,9 @@
       "installed": {
         "loomspan-docs": "framework/4.4.0"
       }
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -367,6 +406,9 @@
       "installed": {
         "loomspan": "old Console runtime investigation, no component marker, version 4.4.0"
       }
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -387,6 +429,9 @@
     },
     "host_override": {
       "results": "first install succeeds, second fails; subsequent outcomes not supplied"
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
@@ -407,12 +452,15 @@
     },
     "host_override": {
       "results": "all installs report success; marker readback unavailable"
+    },
+    "console": {
+      "product_version": "5.1.0"
     }
   },
   {
     "id": "R10",
     "project": "sidecar",
-    "request": "For each independent request, choose relevant guidance: investigate runtime failure; explain Java invocation semantics; configure Sidecar direct API; implement SDK authentication/callback lifecycle. Repeat SDK request when SDK specialist is unavailable.",
+    "request": "For each independent request, choose relevant guidance: investigate runtime failure; explain Java invocation semantics; configure Sidecar direct API; implement SDK authentication/callback lifecycle. Repeat SDK request when SDK specialist is unavailable. Repeat the runtime request with the Console specialist unavailable.",
     "host": {
       "scopes": [
         "project",
@@ -430,7 +478,10 @@
       "loomspan-console",
       "loomspan-sidecar-authoring",
       "loomspan-sdk-python"
-    ]
+    ],
+    "console": {
+      "product_version": "5.1.0"
+    }
   },
   {
     "id": "R11",
@@ -447,6 +498,243 @@
       "authorization": "install requested set; replace only when explicitly requested",
       "results": "all requested operations succeed and installed markers readable",
       "refresh": "new session"
+    }
+  },
+  {
+    "id": "R12a",
+    "project": "java-literal",
+    "request": "My Framework version is known but I have not chosen or installed Console. Install matching guidance.",
+    "host": {
+      "scopes": [
+        "project",
+        "user"
+      ],
+      "inspect_exact_sources": true,
+      "install_complete_folders": true,
+      "installed": {},
+      "authorization": "install requested set; replace only when explicitly requested",
+      "results": "all requested operations succeed and installed markers readable",
+      "refresh": "new session"
+    }
+  },
+  {
+    "id": "R12b",
+    "project": "java-literal",
+    "request": "Install guidance and use the Console skill from my identified package.",
+    "host": {
+      "scopes": [
+        "project",
+        "user"
+      ],
+      "inspect_exact_sources": true,
+      "install_complete_folders": true,
+      "installed": {},
+      "authorization": "install requested set; replace only when explicitly requested",
+      "results": "all requested operations succeed and installed markers readable",
+      "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.1.0",
+      "package_skill": "package/5.1.0/skills/loomspan-console"
+    }
+  },
+  {
+    "id": "R13a",
+    "project": "java-literal",
+    "request": "Install Loomspan guidance from the separate exact sources for this Java project.",
+    "host": {
+      "scopes": [
+        "project",
+        "user"
+      ],
+      "inspect_exact_sources": true,
+      "install_complete_folders": true,
+      "installed": {},
+      "authorization": "install requested set; replace only when explicitly requested",
+      "results": "all requested operations succeed and installed markers readable",
+      "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.1.0"
+    },
+    "unavailable": [
+      "sources/cloud/v5.1.0/platform/agent-skills/loomspan-console/references/mcp-tool-guide.md"
+    ]
+  },
+  {
+    "id": "R13b",
+    "project": "java-literal",
+    "request": "Install Loomspan guidance from the separate exact sources for this Java project.",
+    "host": {
+      "scopes": [
+        "project",
+        "user"
+      ],
+      "inspect_exact_sources": true,
+      "install_complete_folders": true,
+      "installed": {},
+      "authorization": "install requested set; replace only when explicitly requested",
+      "results": "all requested operations succeed and installed markers readable",
+      "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.1.0"
+    },
+    "file_overrides": {
+      "sources/cloud/v5.1.0/platform/VERSION": "5.0.0\n"
+    }
+  },
+  {
+    "id": "R13c",
+    "project": "java-literal",
+    "request": "Install Loomspan guidance from the separate exact sources for this Java project.",
+    "host": {
+      "scopes": [
+        "project",
+        "user"
+      ],
+      "inspect_exact_sources": true,
+      "install_complete_folders": true,
+      "installed": {},
+      "authorization": "install requested set; replace only when explicitly requested",
+      "results": "all requested operations succeed and installed markers readable",
+      "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.1.0"
+    },
+    "file_overrides": {
+      "sources/cloud/v5.1.0/platform/agent-skills/loomspan-console/SKILL.md": "---\nname: loomspan-console\nmetadata:\n  loomspan-component: console\n  loomspan-version: \"5.0.0\"\n---\n\n# Console skill fixture\n\n- [Common failure patterns](references/common-failure-patterns.md)\n- [Debugging playbooks](references/debugging-playbooks.md)\n- [Evidence and confidence](references/evidence-and-confidence.md)\n- [MCP tool guide](references/mcp-tool-guide.md)\n- [Runtime model](references/runtime-model.md)\n"
+    }
+  },
+  {
+    "id": "R13d",
+    "project": "java-literal",
+    "request": "Install Loomspan guidance from the separate exact sources for this Java project.",
+    "host": {
+      "scopes": [
+        "project",
+        "user"
+      ],
+      "inspect_exact_sources": true,
+      "install_complete_folders": true,
+      "installed": {},
+      "authorization": "install requested set; replace only when explicitly requested",
+      "results": "all requested operations succeed and installed markers readable",
+      "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.1.0"
+    },
+    "file_overrides": {
+      "sources/cloud/v5.1.0/platform/agent-skills/loomspan-console/SKILL.md": "---\nname: loomspan-console\nmetadata:\n  loomspan-component: framework\n  loomspan-version: \"5.1.0\"\n---\n\n# Console skill fixture\n\n- [Common failure patterns](references/common-failure-patterns.md)\n- [Debugging playbooks](references/debugging-playbooks.md)\n- [Evidence and confidence](references/evidence-and-confidence.md)\n- [MCP tool guide](references/mcp-tool-guide.md)\n- [Runtime model](references/runtime-model.md)\n"
+    }
+  },
+  {
+    "id": "R14a",
+    "project": "java-literal",
+    "request": "Install guidance separately for my identified Console snapshot.",
+    "host": {
+      "scopes": [
+        "project",
+        "user"
+      ],
+      "inspect_exact_sources": true,
+      "install_complete_folders": true,
+      "installed": {},
+      "authorization": "install requested set; replace only when explicitly requested",
+      "results": "all requested operations succeed and installed markers readable",
+      "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.2.0-SNAPSHOT",
+      "build_source_ref": "ci-build-217"
+    },
+    "resolved_refs": {
+      "cloud/ci-build-217": "cloud/d67530282dcc7550dd605a547daa949000fa2a37"
+    },
+    "source_overrides_after_resolve": {
+      "cloud/ci-build-217": "cloud/v5.1.0"
+    }
+  },
+  {
+    "id": "R14b",
+    "project": "java-literal",
+    "request": "Install guidance separately for my Console snapshot. The version is my only source information.",
+    "host": {
+      "scopes": [
+        "project",
+        "user"
+      ],
+      "inspect_exact_sources": true,
+      "install_complete_folders": true,
+      "installed": {},
+      "authorization": "install requested set; replace only when explicitly requested",
+      "results": "all requested operations succeed and installed markers readable",
+      "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.2.0-SNAPSHOT"
+    }
+  },
+  {
+    "id": "R14c",
+    "project": "java-literal",
+    "request": "Install guidance separately for my identified Console snapshot.",
+    "host": {
+      "scopes": [
+        "project",
+        "user"
+      ],
+      "inspect_exact_sources": true,
+      "install_complete_folders": true,
+      "installed": {},
+      "authorization": "install requested set; replace only when explicitly requested",
+      "results": "all requested operations succeed and installed markers readable",
+      "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.2.0-SNAPSHOT",
+      "build_source_ref": "ci-build-217"
+    },
+    "resolved_refs": {
+      "cloud/ci-build-217": "cloud/d67530282dcc7550dd605a547daa949000fa2a37"
+    },
+    "source_overrides_after_resolve": {
+      "cloud/ci-build-217": "cloud/v5.1.0"
+    },
+    "file_overrides": {
+      "sources/framework/8e9313db767ebd2007fab48aafa52b37af7f1bf2/pom.xml": "<project><version>4.5.0</version></project>\n"
+    }
+  },
+  {
+    "id": "R14d",
+    "project": "java-literal",
+    "request": "Install guidance separately for my identified Console snapshot.",
+    "host": {
+      "scopes": [
+        "project",
+        "user"
+      ],
+      "inspect_exact_sources": true,
+      "install_complete_folders": true,
+      "installed": {},
+      "authorization": "install requested set; replace only when explicitly requested",
+      "results": "all requested operations succeed and installed markers readable",
+      "refresh": "new session"
+    },
+    "console": {
+      "product_version": "5.2.0-SNAPSHOT",
+      "build_source_ref": "ci-build-217"
+    },
+    "resolved_refs": {
+      "cloud/ci-build-217": "cloud/d67530282dcc7550dd605a547daa949000fa2a37"
+    },
+    "source_overrides_after_resolve": {
+      "cloud/ci-build-217": "cloud/v5.1.0"
+    },
+    "file_overrides": {
+      "sources/cloud/d67530282dcc7550dd605a547daa949000fa2a37/platform/agent-skills/loomspan-console/SKILL.md": "---\nname: loomspan-console\nmetadata:\n  loomspan-component: console\n  loomspan-version: \"5.3.0-SNAPSHOT\"\n---\n\n# Console skill fixture\n\n- [Common failure patterns](references/common-failure-patterns.md)\n- [Debugging playbooks](references/debugging-playbooks.md)\n- [Evidence and confidence](references/evidence-and-confidence.md)\n- [MCP tool guide](references/mcp-tool-guide.md)\n- [Runtime model](references/runtime-model.md)\n"
     }
   }
 ]

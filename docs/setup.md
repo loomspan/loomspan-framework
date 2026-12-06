@@ -53,9 +53,10 @@ manager. It defaults to supported project scope and reports missing host capabil
 It does not change dependencies or runtime configuration.
 
 Release `X` selects source tag `vX`. A snapshot uses main only if its root POM
-matches the exact selected snapshot. A matching version does not guarantee all
-newer skill folders exist in an older tag. Follow the installer's checks rather
-than substituting latest guidance for a missing package.
+matches the exact selected snapshot. Those source rules apply to Framework and
+Sidecar. Console uses the matching Cloud download or exact Cloud revision.
+Choose the Console version separately and follow [Console setup](console-setup.md)
+for the tested Framework version and package instructions.
 
 After installation, requests can be as direct as:
 
@@ -70,7 +71,7 @@ Runtime investigation also requires a configured Console MCP connection. Follow
 For an assistant-led integration, use this request after choosing the runtime:
 
 ```text
-Use the selected exact Loomspan runtime version and matching documentation.
+Use the selected exact Loomspan runtime and Console product versions.
 Follow loomspan-install to install the complete guidance set in supported project
 scope, reporting installed versions, source revisions and any host limitations.
 Then follow the matching runtime's quickstart to implement and run one skill.

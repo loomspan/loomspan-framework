@@ -11,7 +11,7 @@ release. Publication requires explicit maintainer authorization.
 1. Choose the release version and next development version. Normal development
    uses `<release-version>-SNAPSHOT`; a release uses `<release-version>` and its
    annotated tag is `v<release-version>`.
-2. Start from a clean worktree and check coordinated versions:
+2. Start from a clean worktree and check Framework-owned versions:
 
    ```bash
    python scripts/loomspan_version.py check
@@ -69,8 +69,11 @@ deployment may already exist. Retry through the original tag run after resolving
 the failure. Published Maven versions cannot be overwritten.
 
 Cloud owns Console versions, the Console skill marker, native distribution, and
-evaluation fixture hashes. Follow the Cloud packaging instructions in
-[`loomspan/loomspan-cloud`](https://github.com/loomspan/loomspan-cloud) for that product.
+evaluation fixture hashes. Its release metadata lists the tested Framework
+version so users can choose a Console download. The package ships its matching
+skill. The [Console setup guide](../console-setup.md) covers exact separate
+installation and the Java target connection.
+[Cloud packaging instructions](https://github.com/loomspan/loomspan-cloud/tree/main/platform/release)
 
 ## Begin the next development cycle
 
@@ -80,6 +83,7 @@ From a clean worktree, update, review, commit and push the next snapshot:
 python scripts/loomspan_version.py set <next-version>-SNAPSHOT
 ```
 
-The release tag continues to identify the released commit. Assistant guidance
-resolves releases from exact tags and snapshots from `main` only when the root
-version matches; pin the source commit for reproducible snapshot evaluations.
+The release tag continues to identify the released commit. Framework guidance
+resolves releases from exact Framework tags and snapshots from `main` only when
+the root version matches. Pin the source commit for reproducible snapshot
+evaluations.

@@ -44,8 +44,9 @@ consult them.
 - [loomspan-docs](../agent-skills/loomspan-docs/SKILL.md) loads the
   [skill-authoring](../agent-skills/loomspan-docs/references/skill-authoring/README.md)
   or [Java API](../agent-skills/loomspan-docs/references/java-api/README.md) knowledge set.
-- [loomspan-console](../loomspan-console/agent-skills/loomspan-console/SKILL.md)
-  guides runtime investigation through Console MCP.
+- `loomspan-console` guides runtime investigation through Console MCP. Use the
+  skill from the matching Cloud download or follow [Console setup](console-setup.md)
+  for separate installation.
 - [loomspan-install](../agent-skills/loomspan-install/SKILL.md) performs version-aware
   guidance installation through the assistant host's supported mechanisms.
 

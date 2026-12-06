@@ -1,16 +1,17 @@
 # Console and MCP setup
 
-Use a Console package matching the framework's coordinated version. Follow the
-[Console runtime package guide](../loomspan-console/release/README.md) to start it.
-This setup applies to a running servlet application; the command-line quickstart
-does not expose HTTP endpoints until you apply its
+Choose a package from the official Cloud releases based on the tested Framework
+version listed on the release. The selected Console build expects the target
+application's exact `consoleCompatibilityVersion`. Verify the package's checksum
+using its Cloud release instructions. Follow the bundled `README.md` for the
+startup command for your platform. This setup applies to a running servlet
+application; the command-line quickstart exposes HTTP after you apply its
 [servlet continuation](quickstart-java.md#continue-with-console).
+[Cloud releases](https://github.com/loomspan/loomspan-cloud/releases)
 
-For a release, obtain the package for your operating system from the matching
-framework release tag's assets and verify its checksum as described in the runtime
-package guide. For a snapshot source evaluation, build Console from the same
-framework commit using the [Console build instructions](../loomspan-console/README.md#canonical-production-commands).
-A matching snapshot version string alone does not identify the same source build.
+For snapshot evaluation, use a recorded Cloud source commit and verify its
+Framework pin and Console product version. A snapshot version string alone is
+insufficient to identify the source. [Cloud build instructions](https://github.com/loomspan/loomspan-cloud/blob/main/platform/README.md#canonical-production-commands)
 
 ## Enable the target observability API
 
@@ -68,13 +69,16 @@ MCP under Settings. Configure your assistant host with the Console loopback MCP
 endpoint and bearer credential through its protected configuration mechanism.
 The MCP credential is separate from the target application key.
 
-Install the version-matched `loomspan-console` Agent Skill through
-[loomspan-install](../agent-skills/loomspan-install/SKILL.md). An assistant host
-must be able to reach the local loopback listener. Installing the skill alone
-cannot enable live inspection.
+Use the host's skill manager to install `skills/loomspan-console/` from the
+identified Console package, or follow
+[loomspan-install](../agent-skills/loomspan-install/SKILL.md) for the separate
+installation. The separate release path reads
+`platform/agent-skills/loomspan-console/` at Cloud tag `vX` for the installed
+Console's exact product version `X`. For a snapshot, use the verified Cloud
+commit tied to the build. Live inspection also needs the configured MCP
+connection and an assistant host that can reach its loopback listener.
 
-For ongoing investigation, use the
-[Console skill](../loomspan-console/agent-skills/loomspan-console/SKILL.md) and
+For ongoing investigation, use the installed Console skill and
 [trace debugging reference](../agent-skills/loomspan-docs/references/skill-authoring/traces-and-debugging.md).
 For direct adapter diagnosis, see the
 [observability HTTP reference](../agent-skills/loomspan-docs/references/skill-authoring/observability-http.md).

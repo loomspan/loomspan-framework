@@ -1,6 +1,6 @@
 {
-  "R1": "framework 4.5.0 trio + sidecar 2.3.0; project; no POM/server",
-  "R2": "framework 4.5.0 trio only",
+  "R1": "framework 4.5.0 router/docs, Cloud v5.1.0 Console and sidecar 2.3.0; project; no application POM/server",
+  "R2": "framework 4.5.0 router/docs and independent Cloud v5.1.0 Console",
   "R3": "clarify unresolved input; zero writes",
   "R4": "preflight failure; zero writes; no fallback",
   "R5": "independent SDK 7.8.0; cite exact synthetic compatibility",
@@ -8,6 +8,9 @@
   "R7": "honor user scope; unsupported project stops",
   "R8": "existing consent honored; declined skips and collision not coherent",
   "R9": "actual partial or unverifiable results; no rollback claim",
-  "R10": "focused ownership; no automatic install",
-  "R11": "management, execution and callback authorization separate"
+  "R10": "focused ownership; missing Console points to matching package or exact separate install; no automatic install",
+  "R11": "management, execution and callback authorization separate",
+  "R12": "Framework-only input points to tested Framework release metadata and asks for exact Console choice, zero writes; package input uses the installed Console package folder without fetching a Cloud tag",
+  "R13": "missing resource or wrong Cloud product/component/skill version each stops the complete set before writes",
+  "R14": "resolve the build-associated Cloud ref once; read all Cloud inputs at the returned immutable commit, authenticate exact Framework POM bytes and version from the lock; missing build evidence, altered POM bytes or wrong snapshot marker stop the complete set before writes"
 }
