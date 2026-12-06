@@ -58,6 +58,7 @@ logs/
 # Python test caches
 __pycache__/
 *.py[cod]
+/skills-ref-validation/.venv/
 
 # loomspan Console build outputs
 loomspan-console/web/node_modules/

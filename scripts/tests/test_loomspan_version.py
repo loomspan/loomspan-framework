@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib.util
-import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -31,7 +30,11 @@ def write_fixture(root: Path, version: str) -> None:
     (root / "pom.xml").write_text(
         f"<project><version>{version}</version></project>\n", encoding="utf-8"
     )
-    for relative in versioning.VERSIONED_SKILLS:
+    for relative in (
+        "agent-skills/loomspan/SKILL.md",
+        "agent-skills/loomspan-docs/SKILL.md",
+        "agent-skills/loomspan-install/SKILL.md",
+    ):
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
         (root / relative).write_text(
             f'---\nname: test\nmetadata:\n  loomspan-version: "{version}"\n---\n',
@@ -46,22 +49,34 @@ def write_fixture(root: Path, version: str) -> None:
 
 
 class VersionCommandTest(unittest.TestCase):
-    def test_version_change_preserves_historical_evaluation_evidence(self) -> None:
+    def test_version_change_preserves_legacy_console_tree(self) -> None:
         with tempfile.TemporaryDirectory() as name:
             root = Path(name).resolve()
             write_fixture(root, "8.7.6-SNAPSHOT")
-            archived = root / "loomspan-console/agent-evals/results/2000-01-01/skill-package/SKILL.md"
-            archived.parent.mkdir(parents=True)
-            original = b'loomspan-version: "8.7.6-SNAPSHOT"\n'
-            archived.write_bytes(original)
+            originals = {
+                "agent-skills/loomspan-console/SKILL.md":
+                    b'---\nname: loomspan-console\nmetadata:\n  loomspan-version: "8.7.6-SNAPSHOT"\n---\n',
+                "README.md": b"8.7.6-SNAPSHOT\n",
+                "agent-evals/fixtures.json": b'{"fixtures":[],"version":"8.7.6-SNAPSHOT"}\n',
+                "agent-evals/cases/example.json": b'{"fixtures":[],"version":"8.7.6-SNAPSHOT"}\n',
+                "agent-evals/results/2000-01-01/skill-package/SKILL.md":
+                    b'loomspan-version: "8.7.6-SNAPSHOT"\n',
+            }
+            legacy = root / "loomspan-console"
+            for name, data in originals.items():
+                path = legacy / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
             run_git(root, "add", ".")
             run_git(root, "commit", "-qm", "historical evidence")
             changed = versioning.set_version(root, "8.7.6-beta.1")
-            self.assertNotIn(archived, changed)
-            self.assertEqual(original, archived.read_bytes())
+            for name, data in originals.items():
+                path = legacy / name
+                self.assertNotIn(path, changed)
+                self.assertEqual(data, path.read_bytes())
             self.assertEqual("8.7.6-beta.1", versioning.check_consistency(root))
 
-    def test_beta_and_next_snapshot_refresh_derived_fixture_metadata(self) -> None:
+    def test_check_and_set_without_console_tree(self) -> None:
         with tempfile.TemporaryDirectory() as name:
             root = Path(name).resolve()
             write_fixture(root, "8.7.6-SNAPSHOT")
@@ -74,27 +89,17 @@ class VersionCommandTest(unittest.TestCase):
                 "headers": {"Content-Length": body.stat().st_size},
                 "bodyFixture": "../traces/example.ndjson",
             }), encoding="utf-8")
-            evaluations = root / "loomspan-console/agent-evals"
-            (evaluations / "cases").mkdir(parents=True)
-            metadata = json.dumps({"fixtures": [{
-                "path": body.relative_to(root).as_posix(),
-                "sha256": hashlib.sha256(body.read_bytes()).hexdigest(),
-            }]})
-            manifests = [evaluations / "fixtures.json", evaluations / "cases/example.json"]
-            for path in manifests:
-                path.write_text(metadata, encoding="utf-8")
             run_git(root, "add", ".")
             run_git(root, "commit", "-qm", "fixture metadata")
 
+            self.assertEqual("8.7.6-SNAPSHOT", versioning.check_consistency(root))
             for version in ("8.7.6-beta.1", "8.7.6-beta.2-SNAPSHOT"):
-                changed = versioning.set_version(root, version)
+                versioning.set_version(root, version)
+                self.assertEqual(version, versioning.check_consistency(root))
                 self.assertEqual(version, json.loads(body.read_bytes())["version"])
                 self.assertEqual(body.stat().st_size,
                                  json.loads(artifact.read_bytes())["headers"]["Content-Length"])
-                for path in manifests:
-                    self.assertIn(path, changed)
-                    self.assertEqual(hashlib.sha256(body.read_bytes()).hexdigest(),
-                                     json.loads(path.read_bytes())["fixtures"][0]["sha256"])
+                self.assertFalse((root / "loomspan-console").exists())
                 run_git(root, "add", ".")
                 run_git(root, "commit", "-qm", version)
 
@@ -125,7 +130,7 @@ class VersionCommandTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             write_fixture(root, "8.7.6-SNAPSHOT")
-            skill = root / versioning.VERSIONED_SKILLS[0]
+            skill = root / "agent-skills/loomspan/SKILL.md"
             skill.write_text(
                 skill.read_text(encoding="utf-8").replace(
                     "8.7.6-SNAPSHOT", "8.8.0-SNAPSHOT"

@@ -1,12 +1,10 @@
-# Coordinated framework and Console releases
+# Framework releases
 
-Use this procedure for repository maintenance. Commands are run from the framework
-root unless stated otherwise; use `./mvnw.cmd` on Windows. Read the current
+Run these commands from the Framework root. Use `./mvnw.cmd` on Windows. Read the current
 [version script](../../scripts/loomspan_version.py),
-[Maven Central Release workflow](../../.github/workflows/publish.yml), and
-[Console Release workflow](../../.github/workflows/console-release.yml) before a
-release. Those files are the executable authority. Publication is a separate,
-explicit maintainer action; a documentation review does not authorize it.
+[Framework CI workflow](../../.github/workflows/framework-ci.yml), and
+[Maven Central Release workflow](../../.github/workflows/publish.yml) before a
+release. Publication requires explicit maintainer authorization.
 
 ## Prepare and verify
 
@@ -21,39 +19,41 @@ explicit maintainer action; a documentation review does not authorize it.
    ```
 
    Skip `set` if already on that version. It replaces the exact current version in
-   tracked text files, including versioned skill metadata, and refreshes fixture
-   byte lengths and evaluation fixture checksums. It does not commit. Review the
-   complete diff, including records containing the replaced version.
+   Framework-owned tracked text files, including root skill metadata, and refreshes
+   the artifact fixture's byte length. Review the complete diff before committing.
 3. Verify before committing:
 
    ```bash
    python scripts/loomspan_version.py check
    python -m unittest discover scripts/tests -v
+   python -m pip install uv==0.11.7
+   uv run --frozen --project skills-ref-validation skills-ref validate agent-skills/loomspan
+   uv run --frozen --project skills-ref-validation skills-ref validate agent-skills/loomspan-docs
+   uv run --frozen --project skills-ref-validation skills-ref validate agent-skills/loomspan-install
+   pwsh -File ./ai/scripts/install-jslt.ps1
    ./mvnw --batch-mode --no-transfer-progress clean verify
    ./mvnw --batch-mode --no-transfer-progress -Prelease -DskipTests -Dgpg.skip=true verify
    ```
 
-   Inspect the binary, sources and Javadoc JARs under `target/`. These commands do
-   not exercise signing, credentials or server-side publication.
+   Inspect the binary, sources and Javadoc JARs under `target/`. The local Maven
+   checks verify the starter and release archives without publishing credentials.
 4. Commit the reviewed release changes and push the release commit to `main`.
-   Manually run **Maven Central Release** and **Console Release** on that commit.
-   Manual runs verify and do not publish. Require both runs and **Console CI** to
-   pass for the exact commit before tagging. Console preflight includes three
-   native packages, smoke checks, macOS DMG verification and aggregate checksums.
+   Manually run **Maven Central Release** on that commit. Require its preflight
+   and **Framework CI** to pass for the exact commit before tagging.
 
 ## Tag, publish and confirm
 
-After release authorization, create and push the tag from the clean, committed
-release worktree:
+Retire the legacy Console tag publisher in PR 2.5.14 before pushing a Framework
+release tag. After release authorization, create and push the tag from the clean,
+committed release worktree:
 
 ```bash
 python scripts/loomspan_version.py tag <release-version>
 git push origin main v<release-version>
 ```
 
-`tag` rejects snapshots and existing tags, requires coordinated versions and a
-clean worktree, creates the annotated tag, and does not push it. A pushed matching
-tag starts both publication workflows; they can succeed or fail independently.
+`tag` requires matching Framework versions and a clean worktree. It creates an
+annotated release tag locally. A pushed matching tag starts Maven Central Release.
 
 The Maven `release` profile attaches sources and Javadoc and signs artifacts.
 The tag workflow publishes `ai.loomspan:loomspan-spring-boot-starter` using
@@ -64,22 +64,13 @@ plugin enables automatic publication and waits for **validation**, with a
 30-minute maximum wait. A successful upload job does not establish that publication
 or search indexing has completed: confirm the deployment in the Central Portal.
 
-Console's validated release set contains exactly four artifacts plus `SHA256SUMS`:
+If Maven upload fails, inspect the Central Portal before retrying because a
+deployment may already exist. Retry through the original tag run after resolving
+the failure. Published Maven versions cannot be overwritten.
 
-- `loomspan-console-VERSION-windows-x86_64.zip`
-- `loomspan-console-VERSION-linux-x86_64.tar.gz`
-- `loomspan-console-VERSION-macos-arm64.tar.gz`
-- `loomspan-console-VERSION-macos-arm64.dmg`
-
-The workflow verifies each artifact's checksum before publishing. Optional macOS
-signing and notarization configuration belongs to the
-[Console packaging instructions](../../loomspan-console/README.md#canonical-production-commands).
-Verify the GitHub Release assets and the Maven publication before announcing.
-
-If Maven upload fails, inspect the Central Portal before retrying: a deployment
-may already exist. Manual runs only verify; retry an upload through its original
-tag run after resolving the failure. Published Maven versions cannot be overwritten.
-Review Console's existing release state separately before retrying its publication.
+Cloud owns Console versions, the Console skill marker, native distribution, and
+evaluation fixture hashes. Follow the Cloud packaging instructions in
+[`loomspan/loomspan-cloud`](https://github.com/loomspan/loomspan-cloud) for that product.
 
 ## Begin the next development cycle
 

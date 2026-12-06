@@ -7,7 +7,12 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = Path(__file__).parent / "fixtures/skill-install"
-SKILLS = {
+FRAMEWORK_SKILLS = (
+    "agent-skills/loomspan",
+    "agent-skills/loomspan-docs",
+    "agent-skills/loomspan-install",
+)
+HISTORICAL_FRAMEWORK_FIXTURE_SKILLS = {
     "agent-skills/loomspan": "framework",
     "agent-skills/loomspan-docs": "framework",
     "agent-skills/loomspan-install": "framework",
@@ -27,11 +32,11 @@ class SkillInstallContractTest(unittest.TestCase):
     def test_current_family_metadata_and_replaced_paths(self):
         pom = ET.parse(ROOT / "pom.xml").getroot()
         version = pom.findtext("{http://maven.apache.org/POM/4.0.0}version")
-        for relative, component in SKILLS.items():
+        for relative in FRAMEWORK_SKILLS:
             path = ROOT / relative / "SKILL.md"
             with self.subTest(skill=relative):
                 self.assertEqual(path.parent.name, marker(path, "name"))
-                self.assertEqual(component, marker(path, "loomspan-component"))
+                self.assertEqual("framework", marker(path, "loomspan-component"))
                 self.assertEqual(version, marker(path, "loomspan-version"))
         self.assertFalse((ROOT / "agent-skills/bootstrap/SKILL.md").exists())
         self.assertFalse((ROOT / "loomspan-console/agent-skills/loomspan/SKILL.md").exists())
@@ -42,7 +47,7 @@ class SkillInstallContractTest(unittest.TestCase):
         self.assertEqual("2.3.0", sidecar.findtext("version"))
         self.assertEqual("${loomspan.version}", sidecar.findtext("dependencies/dependency/version"))
         self.assertEqual("4.5.0", sidecar.findtext("properties/loomspan.version"))
-        for relative, component in SKILLS.items():
+        for relative, component in HISTORICAL_FRAMEWORK_FIXTURE_SKILLS.items():
             if relative.endswith("loomspan-install"):
                 continue
             path = source / "framework/v4.5.0" / relative / "SKILL.md"

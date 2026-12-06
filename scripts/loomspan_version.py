@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Keep Loomspan's project, fixtures, documentation, and skills on one version."""
+"""Keep the Framework project, fixtures, documentation, and skills on one version."""
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -16,7 +15,6 @@ import xml.etree.ElementTree as ET
 
 
 VERSIONED_SKILLS = (
-    Path("loomspan-console/agent-skills/loomspan-console/SKILL.md"),
     Path("agent-skills/loomspan-docs/SKILL.md"),
     Path("agent-skills/loomspan/SKILL.md"),
     Path("agent-skills/loomspan-install/SKILL.md"),
@@ -124,7 +122,7 @@ def require_clean_worktree(root: Path) -> None:
 
 def tracked_text_files_containing(root: Path, value: str) -> tuple[Path, ...]:
     result = _git(root, ["grep", "-Il", "-F", "-e", value, "--", ".",
-                         ":(exclude)loomspan-console/agent-evals/results/**"], check=False)
+                         ":(exclude)loomspan-console/**"], check=False)
     if result.returncode not in (0, 1):
         raise VersionCommandError(result.stderr.strip() or "Cannot inspect tracked version files")
     return tuple(root / line for line in result.stdout.splitlines() if line)
@@ -147,22 +145,6 @@ def refresh_fixture_metadata(root: Path, replacements: dict[Path, bytes]) -> Non
                          lambda match: match[1] + str(length).encode(), raw)
         if updated != raw:
             replacements[artifact] = updated
-
-    evaluations = root / "loomspan-console/agent-evals"
-    manifests = [evaluations / "fixtures.json", *sorted((evaluations / "cases").glob("*.json"))]
-    for manifest in manifests:
-        if not manifest.is_file():
-            continue
-        raw = content(manifest)
-        updated = raw
-        for fixture in json.loads(raw)["fixtures"]:
-            path = (root / fixture["path"]).resolve()
-            if not path.is_relative_to(root):
-                raise VersionCommandError("Evaluation fixture must stay within the repository")
-            digest = hashlib.sha256(content(path)).hexdigest()
-            updated = updated.replace(fixture["sha256"].encode(), digest.encode())
-        if updated != raw:
-            replacements[manifest] = updated
 
 
 def set_version(root: Path, new_version: str) -> tuple[Path, ...]:

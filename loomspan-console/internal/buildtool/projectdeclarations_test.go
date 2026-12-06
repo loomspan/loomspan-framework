@@ -84,8 +84,8 @@ func TestOfficialAgentSkillValidatorIsPinnedAndRequired(t *testing.T) {
 		t.Fatal(err)
 	}
 	const revision = "69ef37e9424c0a7ea9dd2293b559e43ec8176379"
-	manifest := readTestFile(t, filepath.Join(paths.module, "skills-ref-validation", "pyproject.toml"))
-	lock := readTestFile(t, filepath.Join(paths.module, "skills-ref-validation", "uv.lock"))
+	manifest := readTestFile(t, filepath.Join(paths.repository, "skills-ref-validation", "pyproject.toml"))
+	lock := readTestFile(t, filepath.Join(paths.repository, "skills-ref-validation", "uv.lock"))
 	if !strings.Contains(manifest, revision) || !strings.Contains(lock, revision) || !strings.Contains(lock, "skills-ref") {
 		t.Fatal("official skills-ref validator must be locked to the reviewed revision")
 	}
@@ -93,12 +93,7 @@ func TestOfficialAgentSkillValidatorIsPinnedAndRequired(t *testing.T) {
 		contents := readTestFile(t, filepath.Join(paths.repository, ".github", "workflows", workflow))
 		for _, required := range []string{
 			"uv==0.11.7",
-			"uv run --frozen --project skills-ref-validation skills-ref validate ./agent-skills/loomspan-console",
-			"skills-ref validate ../agent-skills/loomspan-docs",
-			"skills-ref validate ../agent-skills/loomspan-install",
-			"skills-ref validate ../agent-skills/loomspan",
-			"python ../scripts/loomspan_version.py check",
-			"python -m unittest discover ../scripts/tests",
+			"uv run --frozen --project ../skills-ref-validation skills-ref validate ./agent-skills/loomspan-console",
 		} {
 			if !strings.Contains(contents, required) {
 				t.Errorf("%s does not require pinned Agent Skill validation %q", workflow, required)
@@ -130,7 +125,7 @@ func TestReleaseLicenseAndRuntimeDocumentExist(t *testing.T) {
 	}
 }
 
-func TestReleaseAndAuthoringDocumentationReferenceCanonicalSkillContract(t *testing.T) {
+func TestConsoleDocumentationReferencesCanonicalSkillContract(t *testing.T) {
 	paths, err := resolveProjectPaths()
 	if err != nil {
 		t.Fatal(err)
@@ -152,100 +147,15 @@ func TestReleaseAndAuthoringDocumentationReferenceCanonicalSkillContract(t *test
 			t.Errorf("MCP contract verification does not contain %q", required)
 		}
 	}
-	authoringRoot := filepath.Join(paths.repository, "agent-skills", "loomspan-docs", "references", "skill-authoring")
-	authoringREADME := readTestFile(t, filepath.Join(authoringRoot, "README.md"))
-	authoringTopic := readTestFile(t, filepath.Join(authoringRoot, "traces-and-debugging.md"))
-	for _, required := range []string{"traces-and-debugging.md", "packaged Agent Skill"} {
-		if !strings.Contains(authoringREADME, required) {
-			t.Errorf("authoring README does not contain %q", required)
-		}
-	}
-	for _, required := range []string{"loomspan", "fourteen", "LOOMSPAN_query_trace_plans", "tools/list", "defense in depth", "Omitted `pageSize` defaults to 64", "omits duration, assignment, usage, identity detail, and outcome"} {
-		if !strings.Contains(authoringTopic, required) {
-			t.Errorf("authoring debugging topic does not contain %q", required)
-		}
-	}
 	for name, contents := range map[string]string{
 		"Console README": documents["Console README"], "release README": documents["release README"],
-		"contract verification": contractVerification, "authoring topic": authoringTopic,
+		"contract verification": contractVerification,
 	} {
 		for _, retired := range []string{"loomspan.runtime-status.v1", "loomspan.trace-inspection.v1", "all twelve", "MCP plan presentation remains deferred", "bounded active path", "capability manifest fixtures", "narrowed `PLAN_CREATED`/`PLAN_UPDATED` descriptor"} {
 			if strings.Contains(contents, retired) {
 				t.Errorf("%s contains retired MCP guidance %q", name, retired)
 			}
 		}
-	}
-}
-
-func TestLoomspanDocsSkillIsSelfContained(t *testing.T) {
-	paths, err := resolveProjectPaths()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(paths.repository, "ai", "skill-authoring")); !os.IsNotExist(err) {
-		t.Fatalf("legacy ai/skill-authoring directory still exists or cannot be inspected: %v", err)
-	}
-
-	skillRoot := filepath.Join(paths.repository, "agent-skills", "loomspan-docs")
-	skillDefinition := readTestFile(t, filepath.Join(skillRoot, "SKILL.md"))
-	javaAPIIndex := readTestFile(t, filepath.Join(skillRoot, "references", "java-api", "README.md"))
-	javaAPIInvocation := readTestFile(t, filepath.Join(skillRoot, "references", "java-api", "invocation.md"))
-	for _, required := range []string{"`java-api`", "references/java-api/README.md", "compatibility-and-boundaries.md"} {
-		if !strings.Contains(skillDefinition, required) {
-			t.Errorf("loomspan-docs SKILL.md does not route %q", required)
-		}
-	}
-	for _, required := range []string{
-		"SkillTemplate", "SkillExecutionView", "SkillExecutionEvent", "SkillMethod",
-		"SkillParam", "SkillException", "SkillInputValidationException", "SkillInputValidationIssue",
-		"SkillExecutor", "SkillExecutorInvocation", "RecoverableSkillException", "SkillInvocationHandoff", "AdmittedSkillInvocation",
-		"SkillReloader", "SkillDocument", "SkillValidationResult", "SkillValidationIssue",
-		"ValidatedSkill", "PreparedSkillUpdate", "ExecutionConfiguration", "SkillReloadException",
-		"SkillCatalog", "SkillDescriptor", "SkillKind", "NamespaceVisibility",
-		"thirty", "ExecutorDiagnostics", "ai.loomspan.api.extensions.v1", "PlannerInabilityException", "LoomspanPublicSurfaceArchitectureTest", "No supported Java SPI",
-	} {
-		if !strings.Contains(javaAPIIndex, required) {
-			t.Errorf("java-api README does not contain %q", required)
-		}
-	}
-	for _, required := range []string{"single-use", "captured identity", "remaining single framework budget", "idempotent release"} {
-		if !strings.Contains(javaAPIInvocation, required) {
-			t.Errorf("java-api invocation guidance does not contain %q", required)
-		}
-	}
-	linkPattern := regexp.MustCompile(`\[[^\]]+\]\(([^)]+)\)`)
-	err = filepath.WalkDir(skillRoot, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.IsDir() || filepath.Ext(path) != ".md" {
-			return nil
-		}
-		contents, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		for _, match := range linkPattern.FindAllStringSubmatch(string(contents), -1) {
-			target := strings.SplitN(match[1], "#", 2)[0]
-			if target == "" || strings.HasPrefix(target, "#") || strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") || strings.HasPrefix(target, "mailto:") {
-				continue
-			}
-			resolved := filepath.Clean(filepath.Join(filepath.Dir(path), filepath.FromSlash(target)))
-			relative, err := filepath.Rel(skillRoot, resolved)
-			if err != nil {
-				return err
-			}
-			if relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-				return fmt.Errorf("%s links outside the installable skill: %s", path, match[1])
-			}
-			if _, err := os.Stat(resolved); err != nil {
-				return fmt.Errorf("%s has unresolved local link %s: %w", path, match[1], err)
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -265,10 +175,8 @@ func TestConsoleWorkflowsArePinnedAndLeastPrivilege(t *testing.T) {
 		if strings.Contains(contents, "pull_request_target") {
 			t.Fatalf("%s executes pull_request_target", name)
 		}
-		for _, skill := range []string{"./agent-skills/loomspan-console", "../agent-skills/loomspan-docs", "../agent-skills/loomspan-install", "../agent-skills/loomspan"} {
-			if !strings.Contains(contents, skill) {
-				t.Errorf("%s does not validate the distributable skill %s", name, skill)
-			}
+		if !strings.Contains(contents, "skills-ref validate ./agent-skills/loomspan-console") {
+			t.Errorf("%s does not validate the Console skill", name)
 		}
 		for _, line := range strings.Split(contents, "\n") {
 			if strings.Contains(line, "uses:") && !regexp.MustCompile(`uses: [^@]+@[0-9a-f]{40} # v[0-9]+$`).MatchString(strings.TrimSpace(line)) {
