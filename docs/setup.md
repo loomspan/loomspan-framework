@@ -62,14 +62,6 @@ in supported project scope. Check its name, Framework marker and exact version,
 then install the complete folder and report the actual result.
 ```
 
-Cloud users follow the Cloud-owned
-`platform/agent-skills/loomspan-cloud-install/SKILL.md` workflow.
-Sidecar users follow the Sidecar-owned
-`agent-skills/loomspan-sidecar-install/SKILL.md` workflow.
-Each accepts one product release and selects Framework docs from its release POM.
-[Cloud guidance](https://github.com/loomspan/loomspan-cloud/tree/main/platform/agent-skills)
-and [Sidecar guidance](https://github.com/loomspan/loomspan-sidecar/tree/main/agent-skills).
-
 After installation, requests can be as direct as:
 
 ```text

@@ -15,7 +15,7 @@ for a release, use its exact tag. Record the source commit for snapshot evaluati
 | Stage | Assistant's next action | Evidence of completion |
 | --- | --- | --- |
 | Evaluate | Read [architecture](architecture.md) and [setup](setup.md); relate the tradeoffs to the application's task and runtime boundary. | An integration choice and stated assumptions. |
-| Select and install guidance | Follow [setup](setup.md#equip-your-development-assistant) for the chosen release and its owning installer. | Installed names, component versions, source revisions and scope, or a specific host/source limitation. |
+| Install Framework guidance | Follow [setup](setup.md#equip-your-development-assistant) for your starter release. | The installed `loomspan-docs` version, source revision and scope, or a specific installation limitation. |
 | Run a first skill | Follow the [Java quickstart](quickstart-java.md), or the exact Sidecar revision's setup guidance. | A successful invocation and observed output; compilation alone is insufficient. |
 | Inspect execution | For embedded Java, use the quickstart's [servlet bridge](quickstart-java.md#continue-with-console), then [Console setup](console-setup.md). | Console connects to the selected target; the assistant discovers its MCP tools and retrieves execution evidence. |
 | Develop the application | Use [loomspan-docs](../agent-skills/loomspan-docs/SKILL.md), loading the relevant authoring/API references or Console playbook. | Application behavior is checked against its contracts and runtime evidence. |
@@ -43,11 +43,10 @@ consult them.
 - [loomspan-docs](../agent-skills/loomspan-docs/SKILL.md) loads the
   [skill-authoring](../agent-skills/loomspan-docs/references/skill-authoring/README.md)
   or [Java API](../agent-skills/loomspan-docs/references/java-api/README.md) knowledge set.
-- `loomspan-console` guides runtime investigation through Console MCP. Use the
-  skill from the matching Cloud download or follow [Console setup](console-setup.md)
-  for separate installation.
+- `loomspan-console` guides runtime investigation through Console MCP. See
+  [Console setup](console-setup.md) to connect to a running application.
 - [Setup](setup.md#equip-your-development-assistant) describes direct Framework docs
-  installation and the Cloud and Sidecar owning installers.
+  installation from the tag matching your starter release.
 
 Use documentation from the revision matching your runtime. Main describes the
 current development revision, not every published version.

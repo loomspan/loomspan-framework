@@ -70,12 +70,7 @@ endpoint and bearer credential through its protected configuration mechanism.
 The MCP credential is separate from the target application key.
 
 Use the host's skill manager to install `skills/loomspan-console/` from the
-identified Console package, or follow
-the Cloud-owned `platform/agent-skills/loomspan-cloud-install/SKILL.md` workflow
-for installation from a selected Cloud release. The separate release path reads
-`platform/agent-skills/loomspan-console/` at Cloud tag `vX` for the installed
-Console's exact product version `X`. For a snapshot, use the verified Cloud
-commit tied to the build. Live inspection also needs the configured MCP
+identified Console package. Live inspection also needs the configured MCP
 connection and an assistant host that can reach its loopback listener.
 
 For ongoing investigation, use the installed Console skill and
