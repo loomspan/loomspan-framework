@@ -48,10 +48,10 @@ chosen runtime version. Distinguish documented capabilities from assumptions.
 Start with an assessment before making changes to my project.
 ```
 
-When you are ready to integrate, ask your assistant to follow
-[loomspan-install](agent-skills/loomspan-install/SKILL.md). It selects guidance for
-your runtime version; reading the current README does not establish compatibility
-with an older release. Installing guidance and connecting Console MCP are separate
+When you are ready to integrate, install the complete
+[loomspan-docs](agent-skills/loomspan-docs/SKILL.md) folder from Framework tag `vX`,
+where `X` is your application's `ai.loomspan:loomspan-spring-boot-starter` release
+version. Follow the [installation instructions](docs/setup.md#equip-your-development-assistant). Installing guidance and connecting Console MCP are separate
 setup steps; see [setup and integration choices](docs/setup.md). The
 [adoption journey](docs/README.md#adoption-journey) gives your assistant the next
 action and observable completion checks from assessment through runtime inspection.

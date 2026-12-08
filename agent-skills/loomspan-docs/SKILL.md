@@ -9,8 +9,8 @@ metadata:
 
 # Loomspan framework documentation
 
-Use this skill for developing applications with Loomspan, not for maintaining or
-releasing the framework itself. Use it as a versioned context loader and documentation router. The
+Use this skill to develop applications with Loomspan. Use it as a versioned
+context loader and documentation router. The
 bundled references are authoritative authoring guidance for the Loomspan
 revision from which this skill was installed. They do not replace executable
 framework behavior when an exact edge case requires source verification.
@@ -74,8 +74,29 @@ source cannot be inspected, explain the remaining uncertainty.
   surface. Neither set creates a Loomspan SPI or bean-replacement contract.
 - Use `loomspan-console` matching the installed Cloud Console product version
   and a configured Console MCP connection for live runtime status, traces,
-  failures, or usage. The Cloud download includes the skill. Follow
-  `loomspan-install` for separate installation from the exact Cloud source.
+  failures, or usage. Use the skill from the matching Cloud download or the Cloud-owned
+  `platform/agent-skills/loomspan-cloud-install/SKILL.md` workflow in the
+  official Cloud repository for installation from a chosen Cloud release.
 - Treat repository paths and implementation anchors in the references as
   source-investigation hints. Do not assume an installed consumer project
   contains the Loomspan framework source tree.
+
+## Application integration
+
+Loomspan runs skills inside a Java application or in the Sidecar HTTP service.
+Use `skill-authoring` for skill semantics and YAML design, and `java-api` for
+embedded Java invocation, lifecycle, and error handling. Load only relevant topics.
+Sidecar setup, REST routes, configuration authoring and direct HTTP execution
+belong to the product's `loomspan-sidecar-authoring` guidance. The Sidecar-owned
+`agent-skills/loomspan-sidecar-install/SKILL.md` workflow selects its guidance and
+these docs from one Sidecar release.
+
+Applications may call Sidecar directly. When an independently published SDK
+skill exists, match it to the application's SDK dependency before using it.
+Application execution requests go to Sidecar and callbacks go into the application.
+Management tokens authorize configuration authoring, execution JWTs authenticate
+execution, and application endpoints independently authenticate callbacks and
+authorize data. Guidance grants no additional authority.
+
+If product guidance is unavailable or version alignment is unknown, report the
+missing source and relevant owning installation option. Install only when requested.

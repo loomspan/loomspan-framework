@@ -29,7 +29,7 @@ class FrameworkVerificationContractTest(unittest.TestCase):
             "python -m unittest discover scripts/tests -v",
         ):
             self.assertIn(required, workflow)
-        for skill in ("loomspan", "loomspan-docs", "loomspan-install"):
+        for skill in ("loomspan-docs",):
             self.assertIn(
                 f"uv run --frozen --project skills-ref-validation skills-ref validate agent-skills/{skill}\n",
                 workflow,

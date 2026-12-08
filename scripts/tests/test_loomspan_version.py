@@ -31,9 +31,7 @@ def write_fixture(root: Path, version: str) -> None:
         f"<project><version>{version}</version></project>\n", encoding="utf-8"
     )
     for relative in (
-        "agent-skills/loomspan/SKILL.md",
         "agent-skills/loomspan-docs/SKILL.md",
-        "agent-skills/loomspan-install/SKILL.md",
     ):
         (root / relative).parent.mkdir(parents=True, exist_ok=True)
         (root / relative).write_text(
@@ -103,7 +101,7 @@ class VersionCommandTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)
             write_fixture(root, "8.7.6-SNAPSHOT")
-            skill = root / "agent-skills/loomspan/SKILL.md"
+            skill = root / "agent-skills/loomspan-docs/SKILL.md"
             skill.write_text(
                 skill.read_text(encoding="utf-8").replace(
                     "8.7.6-SNAPSHOT", "8.8.0-SNAPSHOT"

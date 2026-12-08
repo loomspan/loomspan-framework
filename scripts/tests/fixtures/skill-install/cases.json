@@ -1,0 +1,29 @@
+{
+  "literal": {
+    "request": "Install framework release 4.5.0 in project scope."
+  },
+  "wrong-name": {
+    "request": "Install framework release 4.5.0 in project scope.",
+    "overrides": {
+      "framework/v4.5.0/agent-skills/loomspan-docs/SKILL.md": "---\nname: other-docs\ndescription: Synthetic release fixture guidance.\nmetadata:\n  loomspan-component: framework\n  loomspan-version: \"4.5.0\"\n---\n\n[Reference](references/topic.md)\n"
+    }
+  },
+  "wrong-component": {
+    "request": "Install framework release 4.5.0 in project scope.",
+    "overrides": {
+      "framework/v4.5.0/agent-skills/loomspan-docs/SKILL.md": "---\nname: loomspan-docs\ndescription: Synthetic release fixture guidance.\nmetadata:\n  loomspan-component: sidecar\n  loomspan-version: \"4.5.0\"\n---\n\n[Reference](references/topic.md)\n"
+    }
+  },
+  "wrong-version": {
+    "request": "Install framework release 4.5.0 in project scope.",
+    "overrides": {
+      "framework/v4.5.0/agent-skills/loomspan-docs/SKILL.md": "---\nname: loomspan-docs\ndescription: Synthetic release fixture guidance.\nmetadata:\n  loomspan-component: framework\n  loomspan-version: 4.6.0\n---\n\n[Reference](references/topic.md)\n"
+    }
+  },
+  "missing": {
+    "request": "Install framework release 4.5.0 in project scope.",
+    "overrides": {
+      "framework/v4.5.0/agent-skills/loomspan-docs/SKILL.md": null
+    }
+  }
+}

@@ -71,8 +71,8 @@ The MCP credential is separate from the target application key.
 
 Use the host's skill manager to install `skills/loomspan-console/` from the
 identified Console package, or follow
-[loomspan-install](../agent-skills/loomspan-install/SKILL.md) for the separate
-installation. The separate release path reads
+the Cloud-owned `platform/agent-skills/loomspan-cloud-install/SKILL.md` workflow
+for installation from a selected Cloud release. The separate release path reads
 `platform/agent-skills/loomspan-console/` at Cloud tag `vX` for the installed
 Console's exact product version `X`. For a snapshot, use the verified Cloud
 commit tied to the build. Live inspection also needs the configured MCP

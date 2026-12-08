@@ -14,10 +14,10 @@ Loomspan Spring Boot starter. Use it when writing application code that invokes
 skills, declares Java skills, observes completed executions,
 discovers or validates skills, or handles errors from the supported facade.
 
-Loomspan is under active development and has no production release yet. These
+Loomspan is under active development. These
 documents describe the repository revision with which this skill package was
-published. In a consumer project, install the skill from the repository tag
-matching the Loomspan Maven dependency once releases exist.
+published. For a released Maven starter dependency at version `X`, install the
+complete `agent-skills/loomspan-docs` folder from Framework tag `vX`.
 
 ## Authority
 

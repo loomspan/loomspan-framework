@@ -2,30 +2,22 @@ from pathlib import Path
 import unittest
 
 
-REPOSITORY = Path(__file__).resolve().parents[2]
-INSTALLER = REPOSITORY / "agent-skills" / "loomspan-install"
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class InstallDistributionTest(unittest.TestCase):
-    def test_install_is_instruction_only(self) -> None:
-        files = {
-            path.relative_to(INSTALLER).as_posix()
-            for path in INSTALLER.rglob("*")
-            if path.is_file()
-        }
+    def test_docs_identity_and_release_installation_recipe(self):
+        manifest = (ROOT / "agent-skills/loomspan-docs/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("name: loomspan-docs", manifest)
+        self.assertIn("loomspan-component: framework", manifest)
+        setup = (ROOT / "docs/setup.md").read_text(encoding="utf-8")
+        for required in ("tag `vX`", "complete", "loomspan-version: X", "project scope"):
+            self.assertIn(required, setup)
 
-        self.assertEqual({"SKILL.md"}, files)
-
-    def test_install_has_no_agent_specific_or_executable_dependency(self) -> None:
-        contents = (INSTALLER / "SKILL.md").read_text(encoding="utf-8")
-
-        for forbidden in (
-            "install.py",
-            "$CODEX_HOME",
-            "$skill-installer",
-            "~/.codex",
-        ):
-            self.assertNotIn(forbidden, contents)
+    def test_framework_ships_only_docs(self):
+        skills = {folder.name for folder in (ROOT / "agent-skills").iterdir()
+                  if (folder / "SKILL.md").is_file()}
+        self.assertEqual({"loomspan-docs"}, skills)
 
 
 if __name__ == "__main__":

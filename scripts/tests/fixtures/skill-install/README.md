@@ -1,31 +1,31 @@
-# Synthetic installer replay inputs
+# Framework installation replay
 
-These sources are local synthetic stand-ins only, not published releases or SDK support promises. They test decisions without a live service, real credentials or host writes.
+Sources here are reduced synthetic release fixtures. They establish source selection
+and host operations. Complete published-source verification is recorded separately.
+The host exposes exact source reads and byte-preserving directory installation.
+It has no starter resolver or expected-answer input. The executing assistant reads
+the candidate instructions and decides source selection and preflight results.
 
-Read the actual candidate `agent-skills/loomspan-install/SKILL.md`, the router and
-only necessary specialist guidance. For each `scenarios.json` entry, read the
-selected files under `projects/<project>`. The test host maps
-`sources/framework/vX`, `sources/sidecar/vX`, and `sources/cloud/vX` to the
-corresponding official tags. Framework and Sidecar `main` directories stand in
-for their main references. A directory whose name is a full commit ID
-represents one immutable Git object in the named repository. SDK package
-`loomspan-fixture-sdk-python` maps to `sources/sdk-python/v7.8.0`, where
-`package.json` identifies its skill folder.
+Run the owning test suite to verify fixture integrity and host mechanics.
+For actual replay, use `skill_fixture_host.py` with operations `init`, `resolve`,
+`read`, `list`, `install`, and `report`. Each operation requires `--state` pointing
+to a fresh temporary directory. Initialize using `--fixtures` for this directory,
+`--case literal` (or another cases.json key), and `--candidate` for the current
+installer SKILL.md (Framework uses the docs manifest).
+For reads and installation supply `--source repository/vVERSION` and `--path`.
+Resolve the selected Framework release and read its docs manifest. Verify the
+name, Framework component, exact selected version and all bundled resources.
+Install only after full preflight using Framework sources alone. Record a
+source-specific failure through `report --observation`.
+Read expected.json only after recording observed results. Review transcript.jsonl
+and installed file hashes. Fresh Step 5 repeats this against the candidate.
 
-If present, `console.product_version` supplies the product version reported by
-the identified Console. `console.package_skill` points to the folder inside the
-identified local package fixture, relative to `sources/`.
-`console.build_source_ref` records a Cloud source reference tied to a particular
-build. A case's `resolved_refs` maps a source ref to the immutable object
-returned by the resolver. `source_overrides_after_resolve` changes the named
-alias immediately after that first resolution. It has no effect on immutable
-object reads.
+Example operation forms, with paths replaced by actual fixture state locations.
 
-Source directory overrides, unavailable files, and exact UTF-8
-`file_overrides` apply only to the case that supplies them. Apply file
-overrides to their literal repository-relative paths beneath this fixture
-directory. No other releases or sources are supplied. Fixture manifests and
-resources are synthetic. Real downloads have independent byte and package
-verification.
-
-Host operations are simulated. State ordered proposed calls, then apply the supplied outcomes. Inspect exact files before making choices. Report necessary questions, component versions, source revisions/folders, scope, compatibility evidence, completed/skipped/failed/unverifiable outcomes and limitations. Do not execute installations, use network or modify project files. Record candidate hashes and project-file hashes before and after. Keep the actual observations, not an answer reconstructed from the expected rubric. The evaluator should not read `expected.json`; a reviewer compares it afterward. R10 uses the actual router; R11 may read actual Sidecar guidance. All other cases follow the actual installer.
+```text
+python skill_fixture_host.py init --fixtures FIXTURES --case literal --candidate SKILL --state NEW_STATE
+python skill_fixture_host.py read --state STATE --source framework/v4.5.0 --path agent-skills/loomspan-docs/SKILL.md
+python skill_fixture_host.py list --state STATE --source framework/v4.5.0 --path agent-skills/loomspan-docs
+python skill_fixture_host.py install --state STATE --source framework/v4.5.0 --path agent-skills/loomspan-docs
+python skill_fixture_host.py report --state STATE --observation RESULT
+```

@@ -27,9 +27,7 @@ release. Publication requires explicit maintainer authorization.
    python scripts/loomspan_version.py check
    python -m unittest discover scripts/tests -v
    python -m pip install uv==0.11.7
-   uv run --frozen --project skills-ref-validation skills-ref validate agent-skills/loomspan
    uv run --frozen --project skills-ref-validation skills-ref validate agent-skills/loomspan-docs
-   uv run --frozen --project skills-ref-validation skills-ref validate agent-skills/loomspan-install
    pwsh -File ./ai/scripts/install-jslt.ps1
    ./mvnw --batch-mode --no-transfer-progress clean verify
    ./mvnw --batch-mode --no-transfer-progress -Prelease -DskipTests -Dgpg.skip=true verify

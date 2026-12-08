@@ -11,7 +11,7 @@ coverage: initial
 
 This directory is the AI-first knowledge base for an LLM that collaborates with a developer to design, build, review, and diagnose Loomspan skill trees.
 
-Loomspan is under active development and has no production release yet. These documents describe the Loomspan revision with which this skill package was published. When working from a source checkout, use the skill package from that same checkout. When working from a Maven dependency, install the skill from the matching repository tag once releases exist. The guide is deliberately incomplete: a missing topic must not be treated as either unsupported or fully understood.
+Loomspan is under active development. These documents describe the Loomspan revision with which this skill package was published. When working from a source checkout, use the skill package from that same checkout. For a released Maven starter dependency at version `X`, install the complete `agent-skills/loomspan-docs` folder from Framework tag `vX`. The guide is deliberately incomplete: a missing topic must not be treated as either unsupported or fully understood.
 
 The consumer is an application developer and their AI assistant, including when this package is installed outside the framework repository. Framework contribution and release engineering are separate workflows.
 

@@ -14,10 +14,10 @@ A user chooses one published product version. Standalone Java users install the 
 
 ## Acceptance criteria
 
-- [ ] A standalone Java user can follow the Framework release instructions and install the matching docs without selecting another product, accessing its repository, or installing a router. Framework's skill validation, release checks, installer-related docs, and fixtures reflect the guidance it ships.
-- [ ] Selecting a published Cloud release installs its guidance and fetches the exact Framework docs identified by that release's execution-engine POM. The flow requires neither a Sidecar choice nor a separate Framework version choice.
-- [ ] Selecting a published Sidecar release installs its guidance and fetches the exact Framework docs identified by that release's root POM. The flow requires neither a Cloud choice nor a separate Framework version choice.
-- [ ] For each downstream installer, a release whose product version differs from its Framework dependency demonstrates correct selection. Missing or mismatched Framework docs produce an actionable failure with no substitute docs installed.
+- [x] A standalone Java user can follow the Framework release instructions and install the matching docs without selecting another product, accessing its repository, or installing a router. Framework's skill validation, release checks, installer-related docs, and fixtures reflect the guidance it ships.
+- [x] Selecting a published Cloud release installs its guidance and fetches the exact Framework docs identified by that release's execution-engine POM. The flow requires neither a Sidecar choice nor a separate Framework version choice.
+- [x] Selecting a published Sidecar release installs its guidance and fetches the exact Framework docs identified by that release's root POM. The flow requires neither a Cloud choice nor a separate Framework version choice.
+- [x] For each downstream installer, a release whose product version differs from its Framework dependency demonstrates correct selection. Missing or mismatched Framework docs produce an actionable failure with no substitute docs installed.
 
 ## Scope and sequencing
 
@@ -29,3 +29,7 @@ Use the existing Framework docs path and release markers so downstream installer
 - **Confidence:** high
 - **Rationale:** The ownership decision is settled. Delivering it retires two user-facing skill entry points and requires coordinated installer, documentation, and verification work in three repositories.
 - **Reassessment triggers:** If implementation is split into repository-specific tickets, assess each ticket against its own migration and verification scope.
+
+## Execution notes
+
+- The developer approved the Full 5-Step Pipeline and requested a local commit in each of the three repositories after successful verification and independent review.
