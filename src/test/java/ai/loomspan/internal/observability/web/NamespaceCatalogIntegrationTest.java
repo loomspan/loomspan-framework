@@ -66,7 +66,7 @@ class NamespaceCatalogIntegrationTest
             assertThat(catalog.path("publicationVersion").asString()).isEqualTo("P1");
             var instance = success(request(context, client, ObservabilityApiPaths.INSTANCE, KEY));
             assertThat(catalog.path("instanceId")).isEqualTo(instance.path("instanceId"));
-            assertThat(instance.path("consoleCompatibilityVersion").asString()).isEqualTo("1.0.0-beta.10");
+            assertThat(instance.path("consoleCompatibilityVersion").asString()).isEqualTo("1.0.0-beta.11-SNAPSHOT");
             assertThat(names(catalog)).containsExactly("sales:denied", "sales:empty-roles", "sales:foreign", "sales:java", "sales:local", "sales:model", "sales:open", "sales:permit");
             for (var entry : catalog.path("entries")) {
                 assertThat(entry.propertyNames()).containsExactlyInAnyOrder("name", "description", "inputSchema", "outputSchema", "accessPolicy");
