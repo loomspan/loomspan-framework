@@ -53,6 +53,3 @@ logs/
 __pycache__/
 *.py[cod]
 /skills-ref-validation/.venv/
-
-# Go test binaries
-*.test.exe
