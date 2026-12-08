@@ -170,10 +170,7 @@ severity, supplied JSON and recorded capture states use the record's `data`
 content. Framework capture notices have no developer severity. `error` severity
 alone creates no automatic execution failure, retry or usage contribution.
 
-Use existing `LOOMSPAN_query_trace_records` and `LOOMSPAN_read_trace_content` for
-bounded queries, continuation, inline content and retained content references;
-see [bounded executor diagnostics](traces-and-debugging.md#bounded-executor-diagnostics).
-No extra stream/frame/tool or retrieval protocol is introduced. Absence of a record
+Absence of a record
 establishes no capture-failure cause; notices cannot recover discarded evidence.
 Canonical content remains unchanged; only the established derived journal/observer
 projection has its field-name redaction exception.
@@ -190,9 +187,7 @@ Provider validation and captured setting rules are exercised by the pack's
 `PublicationConsumerTest`, `LifecycleConsumerTest`, `AccountingConsumerTest` and
 `DiagnosticFaultConsumerTest` for captured concurrent settings, real lifecycle,
 physical-return/resource retention, native-only accounting and pack diagnostic
-faults. `ConsoleConsumerTest` can start a matching Console process,
-imports those generated traces and verifies existing browser/MCP record queries,
-pagination and content reads. Explicit test probes delegate to the installed pack;
+faults. Explicit test probes delegate to the installed pack;
 they create no application customization API. Exact build identities, commands and
 instrumentation boundaries are in the pack's `docs/tested-builds.md`.
 Deterministic local tests establish integration, not live model quality,

@@ -91,13 +91,6 @@ replacement clears the prior label. Startup generations omit it. Reinstallation 
 restart supplies it again and gets a new process-local ID. `generationId` continues to
 control publication, stale checks, removal and retirement.
 
-The authenticated engine `GET /_loomspan/observability/v1/instance` includes a
-`namespaces` array with each installed namespace's current `namespace`, `generationId`
-and nullable `publicationVersion`, including empty and Private namespaces before any
-invocation. Console's selected-target `LOOMSPAN_get_instance` MCP tool and Instance
-Overview show those facts on initial reads, refresh and reconnect. The UI marks null
-as “Not supplied”. Observation uses its existing credentials independently of call
-visibility. See [HTTP observation](../skill-authoring/observability-http.md).
 
 ## Complete configuration and variables
 

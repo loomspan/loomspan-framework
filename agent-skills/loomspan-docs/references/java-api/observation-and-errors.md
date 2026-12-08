@@ -53,7 +53,7 @@ An observer is called at most once with available completed history after succes
 post-session execution failure. Pre-session rejection and validation-only calls produce no
 callback. Delivery is synchronous on the caller after execution binding restoration and
 before the same admitted root is released. History is not guaranteed when session
-finalization or mapping fails and does not depend on Console storage or trace persistence.
+finalization or mapping fails. Delivery is independent of trace persistence.
 The same timing applies to `AdmittedSkillInvocation.invoke(observer)`; an
 explicit release racing a claimed execution cannot end root ownership early.
 
@@ -72,30 +72,12 @@ use the exact lowercase declaration grammar. Provider function names such as
 `order-support--find-order` remain exact in raw model content, while resolved
 skill facts use `order-support:find-order`. Do not shorten these references or
 reinterpret model/planning operation routes as skills.
-Unknown-origin diagnostics retain their existing null/unavailable identity.
-
-Canonical `TRACE_STARTED` metadata and existing live/finalized trace metadata carry
-`entryNamespace`, entry-scoped `generationId`, and `namespaceGenerationIds`, a
-snapshot map of all admitted reachable namespaces to their captured generation IDs.
-Known record owner facts use `executingNamespace` and `executingGenerationId` where
-execution context is represented. The map and record facts describe retained
-execution, even after current publication changes or removal/recreation. They are
-same-release diagnostics, not an additional supported Java snapshot API.
 
 `AdmittedSkillInvocation.generationId()` identifies the entry generation;
 The v1 `SkillExecutorInvocation.executorConfigGenerationId()` identifies the captured executor namespace generation, which can differ from both the entry generation and the executing YAML leaf's owner. Public skill-call
 visibility grants neither observation nor configuration access. Host catalog
 metadata remains unfiltered under existing observation authorization, while
 runtime discovery enforces execution permissions.
-
-Console requires the same exact release marker for live connections and saved
-trace imports. `consoleCompatibilityVersion` comes from filtered
-`META-INF/loomspan-release.properties` using Maven `${project.version}`. A missing
-or different resolved release rejects. Matching `development` allows ordinary
-complete validation but promises no compatibility between development builds.
-There is no legacy reader, alternate counter or historical
-readability promise. See [HTTP diagnostics](../skill-authoring/observability-http.md)
-and [trace interpretation](../skill-authoring/traces-and-debugging.md).
 
 ## Execution Events
 
@@ -123,16 +105,10 @@ represent textual payload as `message` and array, scalar, or null payload as
 
 The current revision projects `MODEL_ATTEMPT_FAILED` as a `WARN`
 `MODEL_ATTEMPT_FAILURE` event. Its details are compact scalar attempt metadata
-only; stack text and provider diagnostics remain in the trace content selected
-through Console. This warning is not a terminal execution error and may be
-followed by a successful provider attempt.
+only. A warning can be followed by a successful provider attempt.
 
 These events are intended for trusted development and debugging and may contain
-application business data. They are not a durable trace schema. Framework and
-Console must not classify sensitivity or mask, redact, or sanitize prompts or
-data outside the exception below: altering content can change user-request
-behavior and diagnostic meaning.
-Applications control access, retention, and export of events they consume.
+application business data. Event details are current-version diagnostics. Framework preserves prompt and data fidelity. Applications control access, retention, and export of events they consume.
 
 Known, supported exception: the derived execution journal underlying observer
 events retains its existing `ExecutionJournalProjector` field-name redaction.
@@ -141,10 +117,6 @@ canonical trace records, model prompts, tool execution inputs, or the skill
 result returned by `SkillTemplate.invoke()`. Preserve this existing exception
 without extending it to other paths or broadening it without an explicit product
 decision.
-
-Use the separate `loomspan-console` runtime-inspection skill when the task needs live
-trace discovery, retries, usage, failures, or raw artifacts rather than an
-application callback.
 
 ## Error Taxonomy
 
@@ -210,9 +182,7 @@ can receive the reason as failed-call feedback and continue within its existing
 authority. Prior work may have completed, so continuation alone does not make
 replay safe. Java can construct and throw the same subtype. Canonical diagnostics
 record its Java origin and stack without an accepted model signal. Use
-`RecoverableSkillException` for ordinary corrective Java feedback. See
-[trace failure inspection](../skill-authoring/traces-and-debugging.md#terminal-outcome-and-failures)
-for recorded origin, signal, and parent feedback. If the observer throws after an inability, the inability
+`RecoverableSkillException` for ordinary corrective Java feedback. If the observer throws after an inability, the inability
 remains primary and the observer exception is suppressed on it.
 
 Canonical error facts and their observer projection carry `classification` (`RECOVERABLE` or `TERMINAL`) and exact nullable `exceptionMessage` separately from contextual `message`. `causedByFailureId`, when present, links a distinct application wrapper to an already-recorded cause. Transparent propagation reuses identity; application wrappers retain their own terminal identity. Classification says whether standard feedback is permitted, never whether correction happened. Completion linkage is independent: a recoverable failure can terminate direct or explicit-step execution.
@@ -254,8 +224,7 @@ protects exact root, escaped and control-containing paths.
 
 ## Source Anchors
 
-- `NamespaceObservationIntegrationTest` and `ConsoleTraceFixtureCorpusTest` cover
-  captured namespace generation identity and coordinated current readers.
+- `NamespaceObservationIntegrationTest` covers captured namespace identity.
 - `NamespaceStartupIntegrationTest` executes embedded and managed caller flows
   through supported APIs, including one completed observer after retained admission.
 

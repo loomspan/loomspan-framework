@@ -220,7 +220,7 @@ Arbitrary DTO serialization, operation handles and nested spans are unsupported.
 
 Evidence: `BoundedExecutorDiagnosticCaptureTest`, `DefaultExecutorDiagnosticsTest`,
 `ExecutorDiagnosticsIntegrationTest`, `ExecutorInvocationLifecycleIntegrationTest`
-and the mixed `java-root-success` trace in `ConsoleTraceFixtureCorpusTest`.
+and the mixed `java-root-success` producer fixture.
 
 ## Runnable example and resource ownership
 
@@ -288,7 +288,7 @@ Do not import registries, descriptors, invokers, or discovery components from `a
 - `SupportedSurfaceIntegrationTest` exercises the supported facade and application-owned methods.
 - `SharedDeclarativeAuthorizationIntegrationTest` covers real JDK/CGLIB argument-dependent advice through root/child mission dispatch, shared pre-check/filter rules, rechecks, caller capture and exact worker-context restoration.
 - `MissionWorkExecutor` is the shared work/cutoff owner; `JavaSkillMissionCutoffTest` protects timeout, caller interruption, and noncooperative late returns.
-- `ExecutorDependencyResolutionTest` covers reference roles, exact configuration paths, retained generation binding, and reachable-only capture; `ExecutorGenerationExecutionIntegrationTest` covers the real executor invocation route. `ExecutorGenerationExecutionTest` and `DefaultRegisteredSkillCatalogTest` cover retained YAML/source labels, resolved executor identity, and Java implementation diagnostics; see [skill diagnostics](../skill-authoring/observability-http.md#skill-classification-and-declaration).
+- `ExecutorDependencyResolutionTest` covers reference roles, exact configuration paths, retained generation binding, and reachable-only capture; `ExecutorGenerationExecutionIntegrationTest` covers the real executor invocation route. `ExecutorGenerationExecutionTest` and `DefaultRegisteredSkillCatalogTest` cover retained YAML/source labels, resolved executor identity, and Java implementation diagnostics.
 
 Private, final, and static methods of either Java role on a CGLIB class proxy fail startup because they cannot dispatch safely through the proxy's target and advice. Plain unproxied bean methods retain reflected invocation. `JavaSkillIntegrationTest` covers the stateful class-proxy regression.
 
@@ -318,7 +318,5 @@ request counts or billing totals.
 
 `ExecutorAccountingIntegrationTest` exercises an exact native-attempt quota around
 application HTTP failure/retry, executor-only execution, missing native reported
-usage and HTTP success followed by local decoding failure without Console.
-`ModelUsageExtractorTest` protects the explicit unavailable-usage path. See
-[trace inspection](../skill-authoring/traces-and-debugging.md#bounded-executor-diagnostics)
-for the existing record/content tools.
+usage and HTTP success followed by local decoding failure.
+`ModelUsageExtractorTest` protects the unavailable-usage path.

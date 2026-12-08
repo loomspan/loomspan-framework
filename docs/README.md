@@ -17,12 +17,11 @@ for a release, use its exact tag. Record the source commit for snapshot evaluati
 | Evaluate | Read [architecture](architecture.md) and [setup](setup.md); relate the tradeoffs to the application's task and runtime boundary. | An integration choice and stated assumptions. |
 | Install Framework guidance | Follow [setup](setup.md#equip-your-development-assistant) for your starter release. | The installed `loomspan-docs` version, source revision and scope, or a specific installation limitation. |
 | Run a first skill | Follow the [Java quickstart](quickstart-java.md), or the exact Sidecar revision's setup guidance. | A successful invocation and observed output; compilation alone is insufficient. |
-| Inspect execution | For embedded Java, use the quickstart's [servlet bridge](quickstart-java.md#continue-with-console), then [Console setup](console-setup.md). | Console connects to the selected target; the assistant discovers its MCP tools and retrieves execution evidence. |
-| Develop the application | Use [loomspan-docs](../agent-skills/loomspan-docs/SKILL.md), loading the relevant authoring/API references or Console playbook. | Application behavior is checked against its contracts and runtime evidence. |
+| Observe an execution | Use the [Java observer example](quickstart-java.md#observe-the-completed-invocation). | Read the session ID and events delivered with the completed invocation. |
+| Develop the application | Use [loomspan-docs](../agent-skills/loomspan-docs/SKILL.md), loading the relevant authoring or Java API references. | Application behavior is checked against its contracts and runtime evidence. |
 
-Guidance installation, runtime invocation, and MCP connectivity are separate
-results. Report each as completed, unavailable, or unverified from actual evidence.
-An assistant host without skill installation or local MCP access can still consult
+Report the installed guidance version and the observed invocation result.
+An assistant host without skill installation or access to the running application can still consult
 matching Markdown; it must report which execution or inspection steps it cannot
 perform. The developer can complete those steps using the same documents.
 
@@ -32,7 +31,7 @@ perform. The developer can complete those steps using the same documents.
 | Choose embedded Java or Sidecar and install assistant guidance | [Setup](setup.md) |
 | Run a complete embedded Java example | [Java quickstart](quickstart-java.md) |
 | Run application-owned HTTP and SQL-shaped executors without a provider | [Executor quickstart](quickstart-executors.md) |
-| Enable observability and connect Console MCP | [Console setup](console-setup.md) |
+| Read execution events and handle failures | [Java observation and errors](../agent-skills/loomspan-docs/references/java-api/observation-and-errors.md) |
 
 ## Ongoing application development
 
@@ -43,8 +42,6 @@ consult them.
 - [loomspan-docs](../agent-skills/loomspan-docs/SKILL.md) loads the
   [skill-authoring](../agent-skills/loomspan-docs/references/skill-authoring/README.md)
   or [Java API](../agent-skills/loomspan-docs/references/java-api/README.md) knowledge set.
-- `loomspan-console` guides runtime investigation through Console MCP. See
-  [Console setup](console-setup.md) to connect to a running application.
 - [Setup](setup.md#equip-your-development-assistant) describes direct Framework docs
   installation from the tag matching your starter release.
 

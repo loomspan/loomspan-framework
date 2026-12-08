@@ -69,8 +69,7 @@ Use loomspan-docs to help me design this application's skill tree.
 Use loomspan-docs to integrate invocation and error handling in my Java service.
 ```
 
-Runtime investigation also requires a configured Console MCP connection. Follow
-[Console setup](console-setup.md); installing its skill alone does not connect it.
+The [Java quickstart](quickstart-java.md#observe-the-completed-invocation) shows how to observe an invocation.
 
 For an assistant-led integration, use this request after choosing the runtime:
 
@@ -80,7 +79,5 @@ my starter release in supported project scope. Report installed version,
 source revision and any host limitations.
 Then follow the matching runtime's quickstart to implement and run one skill.
 Report the observed invocation result separately from installation status.
-For embedded Java runtime inspection, follow the servlet bridge and Console setup,
-verify the installed MCP tools, and inspect the resulting execution. If local MCP
-access is unavailable, explain the browser inspection steps and the evidence gap.
+For embedded Java, use the observer overload if the application needs completed execution events.
 ```

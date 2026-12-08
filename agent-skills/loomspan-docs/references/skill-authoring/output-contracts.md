@@ -64,7 +64,7 @@ A forwarding parent MUST NOT declare `output_schema`, `output_schema_max_retries
 
 The plan MUST contain exactly one task bound to the designated child. Required-child visibility, plan validation and its single combined correction remain applicable. Runtime retains that accepted task ID and executes every accepted task, including optional work and work ordered after the selected task. Full joins, authorization, limits, failure and cancellation remain enforced. Missing, ambiguous, failed, stale, or mismatched selection fails without fallback synthesis.
 
-Successful completion returns the complete retained String without parsing, serialization, field extraction, citation changes, or transport unwrapping. Empty and whitespace text, exact Java Strings, JSON from non-string Java values, long values, and array order remain intact. Forwarding creates no parent final model request, final-output validation, correction or synthetic completion step. N accepted tasks need N `max_steps` slots; ordinary synthesis needs N+1. Planning and physical-provider budgets remain separate. See [planning task constraints](planning-task-constraints.md), [concurrency](planning-concurrency.md), and [forwarding diagnostics](traces-and-debugging.md#designated-child-completion).
+Successful completion returns the complete retained String without parsing, serialization, field extraction, citation changes, or transport unwrapping. Empty and whitespace text, exact Java Strings, JSON from non-string Java values, long values, and array order remain intact. Forwarding creates no parent final model request, final-output validation, correction or synthetic completion step. N accepted tasks need N `max_steps` slots; ordinary synthesis needs N+1. Planning and physical-provider budgets remain separate. See [planning task constraints](planning-task-constraints.md) and [concurrency](planning-concurrency.md).
 
 ## Minimal forwarding examples
 
@@ -204,7 +204,7 @@ lexical whitespace. Existing `output_from` retains exact full-text semantics.
 
 Missing paths differ from explicit null. Unavailable, ambiguous, failed, cross-invocation or contract-invalid sources fail with diagnostics and never fall back to model copying. Source snapshots and the captured generation remain stable across correction. Fully bound output skips final synthesis only when no optional/required declared field or open field space remains model-owned. Omitted `additionalProperties` is open just as true is, at both root and partially bound nested ancestors. A wholly bound object owns its entire subtree even when that object's schema is open. A planning full assembly costs N task steps; a mixed output costs N+1. Required accepted work and source checks still apply before synthesis can be skipped.
 
-`RESULT_ASSEMBLED` identifies ownership and whether a model contribution was required. Its payload is the validated assembled output, while original model and child records retain their evidence. See [assembly diagnostics](traces-and-debugging.md#declared-output-assembly).
+`RESULT_ASSEMBLED` identifies ownership and whether a model contribution was required. Its payload is the validated assembled output, while original model and child records retain their evidence.
 
 Local implementation/test anchors: `OutputBindingProjection`,
 `OutputBindingComposition`, `ChildInputBindingAssembler`, `BindingSchemaCompatibility` and their focused tests protect projection, bounded publication analysis,
@@ -213,9 +213,7 @@ retains mission/plan isolation controls. `DeclaredOutputBindingsOrdinaryIntegrat
 and `DeclaredOutputBindingsPlanningIntegrationTest` retain facade completion and
 correction, root/nested omitted/true/false openness, required-work completion and
 model/Java/executor source cases.
-The provider protocol tests retain generated false-property schema fidelity controls;
-local schema serialization is not provider acceptance. `ConsoleTraceFixtureCorpusTest`
-retains the Java assembly authority fixture for Console readers.
+The provider protocol tests retain generated false-property schema fidelity controls.
 
 ## Effective output metadata
 
@@ -233,15 +231,14 @@ binding the published executor result. `ExecutorOutputSchemaIntegrationTest` and
 `SkillGenerationManagerTest` cover executor validation, structural metadata,
 binding checks and fresh admission after forwarded contract changes.
 
-Public `SkillDescriptor.outputSchema()`, registered catalogs, observability DTOs
-and Console skill detail expose the same captured effective structural metadata.
+Public `SkillDescriptor.outputSchema()` exposes the captured effective structural metadata.
 It retains standard assertions, descriptions, nullable type arrays and nested
 structure while omitting child-local `x-loomspan-evidence`. Properties named
 `evidence` or `x-loomspan-evidence` remain data, including below nested objects.
 Canonical declarations, compiled evidence contracts and exact original YAML remain
 separate. Forwarding a producer's structure never inherits its execution evidence
 requirements. Provider-specific schema omissions affect detached request copies
-only; Console renders the structural schema as inert text.
+only.
 
 Producers without a schema leave this metadata null. Derived metadata is immutable and does not become a parent's authored validator, evidence requirement, linter, or retry policy. The producing model child retains its validation and correction. An executor child validates its own declared schema once before publication. Metadata and structured validation do not establish factual correctness.
 
@@ -263,7 +260,7 @@ it Private, or changing its contract after caller preparation does not make publ
 stale, but can reject subsequent admission. Prior admitted work retains its old graph.
 
 Evidence: `SkillDependencyValidator#checkAdmission`, `SkillAdmissionContractsTest`, and
-`SkillReachableAdmissionTest`. Captured child dispatch is implemented; canonical observation consumers are covered by `NamespaceObservationIntegrationTest` and `ConsoleTraceFixtureCorpusTest`.
+`SkillReachableAdmissionTest`. Captured child dispatch is implemented; canonical observation consumers are covered by `NamespaceObservationIntegrationTest`.
 
 ## Declaration rules
 
@@ -310,7 +307,7 @@ These checks do not establish live provider acceptance; the adapter limits above
 
 For ordinary model execution without `output_bindings`, Loomspan places the complete effective contract in the first request. For ordinary synthesis in planning mode without output bindings, it places the same contract in the first `FINAL_RESPONSE` request, after required plan tasks complete; tool-call steps do not receive final-output guidance. The renderer includes every normalized node, required or optional presence, nullable or non-null values, effective object openness, array items, enum, format, and description. It does not include evidence expressions, mappings, retry settings, or provider metadata.
 
-Loomspan requests a native JSON Schema response format and then parses and validates the returned JSON losslessly against the canonical contract. It does not silently coerce, insert, remove, or repair candidate fields. With `output_schema_max_retries: N`, a non-planning output allows one initial validated response plus at most `N` semantic corrections. Planning final-response validation uses its planning retry path. For physical-attempt identity, accounting, correction-message composition, and trace diagnosis, read [traces-and-debugging.md](traces-and-debugging.md).
+Loomspan requests a native JSON Schema response format and then parses and validates the returned JSON losslessly against the canonical contract. It does not silently coerce, insert, remove, or repair candidate fields. With `output_schema_max_retries: N`, a non-planning output allows one initial validated response plus at most `N` semantic corrections. Planning final-response validation uses its planning retry path.
 
 ## Native output mapping
 
@@ -396,6 +393,6 @@ and explicit recreation; withdrawal preserves beans and retained work. There is 
 activation API or configuration inheritance. See [publication](../java-api/skill-reload.md)
 for complete signatures, sequencing and retirement. Namespace updates support preparation
 and installation, retained reachable admission and captured cross-namespace execution.
-Captured canonical observation identities and existing Console consumers are covered by `NamespaceObservationIntegrationTest` and `ConsoleTraceFixtureCorpusTest`.
+Captured canonical observation identities are covered by `NamespaceObservationIntegrationTest`.
 
 Evidence: `SkillReloaderTest`, `SkillDependencyValidatorTest`, `NamespaceStartupIntegrationTest`.

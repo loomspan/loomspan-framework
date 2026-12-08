@@ -11,7 +11,6 @@ define the contributor workflow.
 | Task | Instructions and executable authority | Verification |
 | --- | --- | --- |
 | Java implementation or supported API | Root guidance, `src/`, and root `pom.xml`. Only the architecture test's allowlisted `ai.loomspan.api` types and exact approved `ai.loomspan.api.extensions.v1` types are supported application API; Loomspan exposes no supported Java SPI or internal bean-replacement contract. | Run focused tests and `LoomspanPublicSurfaceArchitectureTest` after production-type changes. Run supported-surface tests for API changes. |
-| Console implementation or packaging | The Go Console and its build and release guidance live in [Loomspan Cloud](https://github.com/loomspan/loomspan-cloud). | Run the Cloud build and verification commands against the pinned Framework input. |
 | Documentation or Agent Skill references | [Documentation placement](../README.md#documentation-placement), matching source and named tests. Keep one authoritative contract and link to it. | Check local links, heading targets, examples, version consistency and any affected skill validation. |
 | Versioning and publication | [Framework release procedure](releases.md), the version script, and the Maven Central workflow. | Verify the exact Framework release commit and Maven Central publication. |
 

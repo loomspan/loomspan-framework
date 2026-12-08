@@ -65,8 +65,7 @@ The native provider adapter offers `order-support:find-order` as
 `order-support--find-order`. Returned function names must exactly match a callback
 offered for that request. That callback retains the resolved skill. Plans and
 assigned worker actions use `order-support:find-order`, and a worker must return
-the exact tool assigned to its task. See [planning](planning-concurrency.md) and
-[raw and resolved trace identities](traces-and-debugging.md#canonical-chat-attempt-evidence).
+the exact tool assigned to its task. See [planning](planning-concurrency.md).
 `RequestBoundToolCallingManagerTest` covers request membership, and
 `NamespaceExecutionAuthorityIntegrationTest` covers both runtime protocols.
 
@@ -147,7 +146,7 @@ Optional primitive parameters are invalid because omission binds null; use refer
 
 Java roots and children participate in the common skill mission lifecycle. Java executes without a framework model request and shares bounded mission timeout, interruption, and late-write cutoff handling. A successful child contributes its exact name at the parent tool boundary; a denial or failure contributes no success. The parent mission resumes on every exit.
 
-Public execution kinds are `YAML` and `JAVA`. Executor-backed YAML executes as Java while retaining its YAML definition. Framework and Console diagnostics use declaration ownership for original source presentation and retain the resolved executor identity and Java implementation alongside it; see [skill diagnostics](observability-http.md#skill-classification-and-declaration). Pagination and links use only the registered name.
+Public execution kinds are `YAML` and `JAVA`. Executor-backed YAML executes as Java while retaining its YAML definition. Use the qualified registered name to identify the skill.
 
 ## Root, Planner, Specialist, and Leaf Are Roles
 
@@ -221,8 +220,7 @@ Loomspan performs no automatic replay or rollback. The tool control is available
 on standard execution model turns.
 
 `ExplicitJavaFailureHandlingIntegrationTest` verifies root and nested behavior.
-See [Java caller handling](../java-api/observation-and-errors.md#error-taxonomy) and
-[failure diagnostics](traces-and-debugging.md#terminal-outcome-and-failures).
+See [Java caller handling](../java-api/observation-and-errors.md#error-taxonomy).
 
 ### Explicit step planning
 
@@ -296,10 +294,10 @@ and explicit recreation; withdrawal preserves beans and retained work. There is 
 activation API or configuration inheritance. See [publication](../java-api/skill-reload.md)
 for complete signatures, sequencing and retirement. Namespace updates support preparation
 and installation, retained reachable admission and captured cross-namespace execution.
-Captured canonical observations and existing Console consumers are verified by `NamespaceObservationIntegrationTest` and `ConsoleTraceFixtureCorpusTest`.
+Captured canonical observations are verified by `NamespaceObservationIntegrationTest`.
 
 Evidence: `SkillReloaderTest`, `SkillDependencyValidatorTest`, `NamespaceStartupIntegrationTest`.
 
 Boundary evidence: `SkillReachableAdmissionTest#explicitPairsSelectExactTargetsAcrossAllRootOperations`, `NamespaceIdentityFoundationTest#sourcePromptSchemaAndRawEvidenceRetainAuthoredContent`, and `NamespaceStartupIntegrationTest#suppliedLocalDocumentsValidateAndPrepareInEachOwnerBeforePublicationWithoutFallback`.
 
-Executor YAML leaves execute through generation-owned Java registrations and captured configuration bindings. Their public execution kind is `JAVA`; diagnostics retain their YAML declaration/source plus resolved executor identity and Java implementation. Annotated Java methods retain bean/method provenance. Execution classification and declaration provenance are separate; see [HTTP diagnostics](observability-http.md#skill-classification-and-declaration). `rest:` is unsupported manifest syntax. Read [executor leaves](executor-skills.md) for declaration rules and limitations.
+Executor YAML leaves execute through generation-owned Java registrations and captured configuration bindings. Their public execution kind is `JAVA`; diagnostics retain their YAML declaration/source plus resolved executor identity and Java implementation. Annotated Java methods retain bean/method provenance. Execution classification and declaration provenance are separate. `rest:` is unsupported manifest syntax. Read [executor leaves](executor-skills.md) for declaration rules and limitations.

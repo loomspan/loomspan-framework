@@ -28,8 +28,7 @@ even when authorization denies execution. Catalogs remain unchanged after replac
 or removal and hold no executable resource lease, authorization or execution reservation.
 
 Both annotated methods and executor-backed YAML have `kind: JAVA`; reference-only
-executor registrations are absent. Declaration provenance is internal diagnostic
-metadata, inspected through Console or [HTTP diagnostics](../skill-authoring/observability-http.md#skill-classification-and-declaration), rather than another application Java API.
+executor registrations are absent.
 
 Each `SkillDescriptor` has six components: `namespace`, `localName`, `description`, `kind`,
 `inputSchema`, and nullable `outputSchema`. `inputSchema` is the exact registered

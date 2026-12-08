@@ -45,8 +45,7 @@ application approval checks still apply before side effects.
 The trace directory is a host root, defaulting to `${java.io.tmpdir}/loomspan-traces`.
 Namespace publications can set persistence. The directory stays host-controlled,
 and the canonical entry namespace selects its immediate child directory for the
-whole execution. See [trace storage](traces-and-debugging.md#trace-storage) for
-layout, permissions and write failures.
+whole execution.
 
 ## Captured entry and current settings
 

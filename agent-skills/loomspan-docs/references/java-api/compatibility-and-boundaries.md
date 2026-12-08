@@ -119,15 +119,6 @@ view.
 - supported public signatures do not expose `internal` or `autoconfigure`
   types.
 
-Console has an independently versioned Cloud product release. It expects the exact
-Framework project version pinned by its build as `consoleCompatibilityVersion`.
-Use the tested Framework version in the Cloud release metadata when choosing a
-Console download. Only dual `development` markers bypass the version promise
-while retaining ordinary complete validation. Public executor leaves classify as
-Java and preserve their YAML declaration source in diagnostics alongside the
-resolved executor identity and Java implementation.
-[Skill diagnostics](../skill-authoring/observability-http.md#skill-classification-and-declaration)
-
 ## Source Anchors
 
 - `LoomspanPublicSurfaceArchitectureTest` defines the executable classification.

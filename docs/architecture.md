@@ -63,9 +63,8 @@ require design, testing, and evaluation; they do not remove the need for code.
 ## Runtime and development assistant
 
 The framework runs application skills. Separately, versioned Agent Skills help a
-development assistant author and integrate them. Console supplies a browser UI
-and read-only MCP tools for runtime investigation. Installing an Agent Skill does
-not configure a provider, start a runtime, or connect MCP.
+development assistant author and integrate them. Java callers can request a completed execution view through the optional
+[invocation observer](../agent-skills/loomspan-docs/references/java-api/observation-and-errors.md#completed-execution-view).
 
 Embed the framework in a Spring Boot application when in-process Java integration
 fits your architecture. Use Sidecar when an HTTP service boundary fits better.

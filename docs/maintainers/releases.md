@@ -65,13 +65,6 @@ If Maven upload fails, inspect the Central Portal before retrying because a
 deployment may already exist. Retry through the original tag run after resolving
 the failure. Published Maven versions cannot be overwritten.
 
-Cloud owns Console versions, the Console skill marker, native distribution, and
-evaluation fixture hashes. Its release metadata lists the tested Framework
-version so users can choose a Console download. The package ships its matching
-skill. The [Console setup guide](../console-setup.md) covers exact separate
-installation and the Java target connection.
-[Cloud packaging instructions](https://github.com/loomspan/loomspan-cloud/tree/main/platform/release)
-
 ## Begin the next development cycle
 
 From a clean worktree, update, review, commit and push the next snapshot:

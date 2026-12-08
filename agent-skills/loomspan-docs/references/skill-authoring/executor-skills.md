@@ -276,9 +276,7 @@ The invocation receives the executor input object, the executing YAML leaf's `co
 
 Validation and discovery execute no application code or argument-dependent advice. Invocation still runs the final Spring proxy with actual arguments, so application advice may reject a leaf that passed declarative validation. Catalog visibility is unchanged.
 
-Public catalogs classify these leaves as `JAVA`. Diagnostic catalogs report `kind: JAVA` and `declaration: YAML`, retaining unchanged authored `yaml` and descriptive `sourcePath` alongside resolved qualified `executorName`, `beanName` and declared `method`. The authored executor reference remains unchanged in YAML even when it used a local name. Reference-only registrations never appear as callable skills. See [HTTP diagnostics](observability-http.md#skill-classification-and-declaration) for the complete shape matrix.
-
-Evidence: `DefaultRegisteredSkillCatalogTest`, `ExecutorGenerationExecutionTest`, `ConsoleRestFixtureCorpusTest`, and Console `TestAllCallableFormsPreserveProvenanceAndRejectInvalidContracts` cover classification, source fidelity, same-name roles and Java/Go/MCP agreement.
+Public catalogs classify executor-backed leaves as `JAVA`. Reference-only registrations do not appear as callable skills.
 
 ## Versioned executor handoff
 
@@ -337,7 +335,5 @@ request counts or billing totals.
 
 `ExecutorAccountingIntegrationTest` exercises an exact native-attempt quota around
 application HTTP failure/retry, executor-only execution, missing native reported
-usage and HTTP success followed by local decoding failure without Console.
-`ModelUsageExtractorTest` protects the explicit unavailable-usage path. See
-[trace inspection](../skill-authoring/traces-and-debugging.md#bounded-executor-diagnostics)
-for the existing record/content tools.
+usage and HTTP success followed by local decoding failure.
+`ModelUsageExtractorTest` protects the unavailable-usage path.

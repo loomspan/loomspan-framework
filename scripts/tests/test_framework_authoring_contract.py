@@ -14,24 +14,15 @@ class FrameworkAuthoringContractTest(unittest.TestCase):
         for phrase in phrases:
             self.assertIn(phrase, content, f"{path} is missing {phrase!r}")
 
-    def test_skill_authoring_routes_to_trace_debugging(self) -> None:
-        authoring = DOCS_SKILL / "references/skill-authoring"
+    def test_skill_authoring_routes_to_java_observation(self) -> None:
         self.assert_contains(
-            authoring / "README.md", "traces-and-debugging.md", "packaged Agent Skill"
+            DOCS_SKILL / "references/skill-authoring/README.md",
+            "../java-api/observation-and-errors.md",
         )
-        topic = authoring / "traces-and-debugging.md"
         self.assert_contains(
-            topic, "loomspan", "fourteen", "LOOMSPAN_query_trace_plans", "tools/list",
-            "defense in depth", "Omitted `pageSize` defaults to 64",
-            "omits duration, assignment, usage, identity detail, and outcome",
+            DOCS_SKILL / "references/java-api/observation-and-errors.md",
+            "Consumer<SkillExecutionView>", "SkillExecutionEvent", "getFailureDiagnosis()",
         )
-        content = topic.read_text(encoding="utf-8")
-        for retired in (
-            "loomspan.runtime-status.v1", "loomspan.trace-inspection.v1", "all twelve",
-            "MCP plan presentation remains deferred", "bounded active path",
-            "capability manifest fixtures", "narrowed `PLAN_CREATED`/`PLAN_UPDATED` descriptor",
-        ):
-            self.assertNotIn(retired, content, f"{topic} uses retired guidance {retired!r}")
 
     def test_java_api_guidance_preserves_supported_boundaries(self) -> None:
         self.assert_contains(

@@ -56,8 +56,8 @@ This rule adds no conditional task selection, skipping, or side-effect retry.
 A model-backed child still performs its own planning/reasoning and output
 validation/correction. Only the parent's dispatch request disappears. Actual
 request-specific advisors/hooks and model/provider usage run only for real sends.
-See [planning](planning-concurrency.md#execution-behavior),
-[limits](execution-limits.md), and [dispatch observations](traces-and-debugging.md#assigned-dispatch-observations).
+See [planning](planning-concurrency.md#execution-behavior) and
+[limits](execution-limits.md).
 
 ## Declaration and paths
 
@@ -275,7 +275,6 @@ Raw model actions remain the authority for model arguments. A bound tool frame's
 records destination, source kind/path, owning parent mission frame ID and, for
 results, exact source task ID and skill. It contains no duplicate selected payload.
 Existing caller, generation and linked consuming-task evidence remains available.
-Read [traces and debugging](traces-and-debugging.md) for diagnostic lifetime/limits.
 
 Executable anchors: `ChildInputBindingDeclarations`, `ChildInputBindingProjection`,
 `PlanInputBindingDependencyValidator`, `MissionContext`, `AcceptedResultDecoder`,

@@ -19,8 +19,12 @@ duplicate.
   skills, validate inputs and structured outputs, and apply authorization policies.
 - **Bound execution.** Configure mission deadlines, nesting limits, and usage
   quotas, and choose which models each reasoning skill uses.
-- **Understand what happened.** Inspect executions, model interactions, failures,
-  and usage through Loomspan Console and its MCP tools.
+- **Understand an invocation.** Read its result and session ID, and use an optional observer to inspect completed execution events.
+
+For advanced debugging, download the standalone Loomspan Console from
+[Loomspan Cloud releases](https://github.com/loomspan/loomspan-cloud/releases).
+Choose the download that lists your Framework version to explore traces in a browser
+or investigate them with your assistant through MCP.
 
 Loomspan uses a Hierarchical Task Network (HTN) approach with model-driven
 planning. See [architecture and tradeoffs](docs/architecture.md) for when that
@@ -30,8 +34,7 @@ approach fits and what it does not guarantee.
 
 Loomspan is developed through AI with human guidance and is designed for the same
 collaboration in your application: your assistant uses version-matched Loomspan
-Agent Skills to help integrate and author capabilities, and Console MCP tools to
-investigate runtime behavior. You can also read and use the documentation directly.
+Agent Skills to help integrate and author capabilities. You can also read and use the documentation directly.
 
 There are two kinds of “skill” here: **application skills** execute inside
 Loomspan; **Agent Skills** teach your development assistant how to work with it.
@@ -51,8 +54,7 @@ Start with an assessment before making changes to my project.
 When you are ready to integrate, install the complete
 [loomspan-docs](agent-skills/loomspan-docs/SKILL.md) folder from Framework tag `vX`,
 where `X` is your application's `ai.loomspan:loomspan-spring-boot-starter` release
-version. Follow the [installation instructions](docs/setup.md#equip-your-development-assistant). Installing guidance and connecting Console MCP are separate
-setup steps; see [setup and integration choices](docs/setup.md). The
+version. Follow the [installation instructions](docs/setup.md#equip-your-development-assistant). The
 [adoption journey](docs/README.md#adoption-journey) gives your assistant the next
 action and observable completion checks from assessment through runtime inspection.
 
@@ -283,28 +285,6 @@ existing preparation signature omits it, including when replacing a labeled gene
 `generationId` continues to control publication, stale checks, removal and retirement.
 After restart, the host reinstalls the namespace and supplies its label again.
 
-Authenticated `GET /_loomspan/observability/v1/instance` returns every installed
-namespace in `namespaces`, including empty and Private namespaces, with `namespace`,
-`generationId`, nullable `publicationVersion` and effective `tracePersistencePolicy`
-before any invocation. Policy is `NEVER`, `ONERROR` or `ALWAYS`. Each row captures
-its ID, version and policy from one active generation. The top-level policy describes
-`default` and uses `ONERROR` when its generation or runtime is absent. Console MCP
-clients use `LOOMSPAN_get_instance` for the selected target. Operators see these rows
-in Instance Overview on connection, refresh, reconnect and reopening. The UI displays
-“Not supplied” for omission. See [HTTP observation](agent-skills/loomspan-docs/references/skill-authoring/observability-http.md)
-for authentication and the current response shape.
-
-Authenticated `GET /_loomspan/observability/v1/namespaces/{namespace}/catalog`
-returns every invocation entry point from one captured serving generation with
-its description, JSON-text input/output schemas and composed declarative access
-policy. The response carries `namespace`, `instanceId`, `generationId` and the
-exact nullable `publicationVersion`. It includes restricted entries and has no
-pagination. An active empty namespace returns its identity and an empty catalog,
-and a namespace without an active generation returns HTTP 404. The route uses
-the existing Console key and accepts no query parameters. The HTTP observation
-guide defines the wire fields and policy clauses.
-[HTTP observation guide](agent-skills/loomspan-docs/references/skill-authoring/observability-http.md#complete-namespace-invocation-catalog)
-
 `NamespaceVisibility` is the supported `PRIVATE`/`PUBLIC` enum. Omitting visibility
 always selects Private, including replacement. Each publication has complete supplied
 declarations and execution configuration; omitted settings use built-in defaults,
@@ -431,63 +411,17 @@ authorization, entry routing, readiness, drainage,
 version admission and repository integration. Loomspan prescribes no publisher
 role, namespace membership, reserved shared name, or app/environment mapping.
 
-### Captured execution diagnostics
+### Observe an invocation
 
-The host setting `loomspan.execution-trace.directory` selects the trace root and
-defaults to `${java.io.tmpdir}/loomspan-traces`. Each completed trace has the path
-`<root>/<canonical entry namespace>/<sessionId>.<traceId>.execution-trace.ndjson`.
-During execution the filename has an additional `.in-progress` suffix; live
-reads and journal projection use that active file. For retained traces, the
-closed `TRACE_COMPLETED` append is followed by a same-directory atomic rename.
-The completed name signals complete bytes, including for failed executions;
-it does not imply success or continued artifact availability. Immediately
-discarded traces are deleted under the active name. Grace-retained files use
-the completed name and the original expiry deadline, with open artifact reader leases
-deferring deletion. Trace-start `tracePath` records the initial active path;
-snapshots and finalized descriptors follow successful publication. Interrupted
-execution can leave an active file. Rename failure follows trace-finalization
-error handling, advertises no finalized artifact and can leave active diagnostic
-evidence. The filesystem must support atomic rename; there is no copy or
-non-atomic fallback.
-A configured value is the root itself. An execution starting in `finance` keeps
-its complete trace under `finance`, including calls into other namespaces.
-Namespace-published execution configuration can set trace persistence, while the
-directory is host-controlled. Missing directories are created on write.
-Administrators manage filesystem permissions, and existing directory permissions
-are preserved. The recorded path identifies the selected file, subject to normal
-persistence and retention rules. Filesystem write failures use existing error
-handling without choosing another destination.
+`SkillTemplate.invoke` returns a `SkillInvocationResult` with the result text and
+session ID. Pass a `Consumer<SkillExecutionView>` to receive the available
+completed events for the same invocation. Each event includes a timestamp, level,
+type, and details, with frame and route information when available.
 
-One invocation has one session, trace, canonical event sequence and completed
-observer flow across all namespaces. Existing Console skill displays, lookups,
-correlations and trace readers use complete qualified names, so `a:search` and
-`b:search` remain distinct. Catalog summaries and details expose `namespace`
-and `localName` alongside their colon-qualified `registeredName`. For example,
-`orders:lookup` yields `orders` and `lookup`, and exact lookup distinguishes it
-from `warehouse:lookup`. Raw provider tool calls retain names such as
-`orders--lookup` while resolved skill fields use `orders:lookup`. Host inspection includes Private and restricted skill
-metadata under existing observation authorization; runtime discovery remains
-execution-permission filtered.
-
-Trace start, live execution and finalized trace metadata retain `entryNamespace`
-and `namespaceGenerationIds`, the captured namespace-to-generation map. Session
-`generationId` always identifies the entry generation. A known record's
-`executingNamespace`/`executingGenerationId` describe its executing owner, separately
-from an executor invocation's captured configuration-owner ID. These facts remain accurate after
-replacement, removal and recreation. Unknown-skill diagnostics retain unavailable
-values, and routes naming model/planning operations keep their operation meaning.
-Canonical prompts, inputs, outputs, tools, evidence and diagnostics are preserved;
-only the existing derived journal/observer projection has its established
-field-name redaction exception.
-
-Console live connections and saved trace imports require an exact Framework
-version match for `consoleCompatibilityVersion`, derived from Maven
-`${project.version}` through filtered `META-INF/loomspan-release.properties`.
-The independently versioned Console release records its tested Framework version.
-Matching `development` markers permit normal validation but promise no compatibility
-between development builds. There are no legacy readers, alternate protocol counters,
-or historical readability guarantee.
-
+The callback receives the derived execution journal. Its existing field-name
+redaction applies to the projection only. Canonical data and the result returned
+by `invoke` preserve their content. See [observation and errors](agent-skills/loomspan-docs/references/java-api/observation-and-errors.md)
+for delivery timing, failures and the projection's limits.
 ## Choose your integration
 
 TypeSafe Choice, Noul, and Score are available through the independently versioned
@@ -509,7 +443,7 @@ for a declaration, configuration and the accepted numeric/lifecycle limits.
 
 The pack's [tested-build reference](../loomspan-extensions/extensions/decisions/docs/tested-builds.md)
 describes installed-artifact checks for concurrent publication, cooperative
-lifecycle, resource ownership, accounting and optional Console/MCP trace inspection.
+lifecycle, resource ownership, accounting and trace inspection.
 Its [runnable recipe](../loomspan-extensions/extensions/decisions/examples/support-triage/README.md)
 includes local installation and deterministic verification without real credentials.
 
@@ -521,8 +455,6 @@ includes local installation and deterministic verification without real credenti
 - **[Sidecar](https://github.com/loomspan/loomspan-sidecar):** use the separate
   Loomspan HTTP service from applications in other languages or when you want a
   separate runtime. Its repository covers setup, versions, and integration guidance.
-  Cloud hosts Framework directly; sidecar examples do not make sidecar a runtime
-  dependency or select a Cloud authentication scheme.
 
 Model-backed skills need a named connection using the `openai`, `anthropic`, or `gemini` driver.
 The `openai` driver uses stateless Responses for OpenAI, Meta, OpenRouter and Ollama.
@@ -542,7 +474,7 @@ from the same revision as the runtime. The first production release will be `1.0
 | Set up a runtime and your assistant | [Setup](docs/setup.md) |
 | Run your first embedded skill | [Java quickstart](docs/quickstart-java.md) |
 | Run application-owned executors without a model provider | [Executor quickstart](docs/quickstart-executors.md) |
-| Connect Console for AI-assisted debugging | [Console setup](docs/console-setup.md) |
+| Observe a Java invocation | [Quickstart observer example](docs/quickstart-java.md#observe-the-completed-invocation) |
 | Design, develop, and troubleshoot application skills | [Skill-authoring knowledge set](agent-skills/loomspan-docs/references/skill-authoring/README.md) |
 | Integrate invocation, validation, and runtime updates | [Java API knowledge set](agent-skills/loomspan-docs/references/java-api/README.md) |
 | Find docs or understand their scope | [Documentation map](docs/README.md) |
@@ -624,10 +556,7 @@ obstacle. Work may already have completed, and replay may be unsafe.
 Direct and admitted Java callers can catch `PlannerInabilityException` and read the
 exact reason through `getMessage()`. Existing `RecoverableSkillException` catches
 also apply. Use `RecoverableSkillException` for ordinary Java operation correction.
-Console shows the selected failure's origin, the accepted signal when captured,
-and the parent request's recorded tool feedback. Java-thrown inability has the
-same failure kind. Use recorded evidence to identify its source.
-See [trace failure inspection](agent-skills/loomspan-docs/references/skill-authoring/traces-and-debugging.md#terminal-outcome-and-failures).
+See [Java failure handling](agent-skills/loomspan-docs/references/java-api/observation-and-errors.md#error-taxonomy).
 
 YAML executor leaves retain their definitions and use captured registrations,
 selected executor configuration and executor generation identity during execution.
@@ -646,11 +575,7 @@ has a five-argument constructor. Loomspan exposes no supported Java SPI. Types u
 `autoconfigure` are not application extension APIs; Loomspan does not expose an
 internal bean-replacement contract.
 
-Catalogs classify both annotated methods and executor-backed YAML as `JAVA`;
-reference-only executors are absent from callable discovery. Console diagnostics
-keep execution kind separate from declaration provenance, showing authored YAML
-and source labels alongside executor identity and Java implementation. See
-[skill diagnostics](agent-skills/loomspan-docs/references/skill-authoring/observability-http.md#skill-classification-and-declaration).
+The Java catalog classifies annotated methods and executor-backed YAML as `JAVA`. Reference-only executor registrations are absent from callable discovery.
 
 ### Executor diagnostic inspection and usage scope
 
@@ -662,19 +587,4 @@ precision: a missing report can produce a heuristic estimate when text is availa
 unavailable evidence remains unavailable. These totals are not total application
 request counts or billing totals.
 
-Select the recorded frame and query `LOOMSPAN_query_trace_records` with
-`filter.types` containing `EXECUTOR_DIAGNOSTIC_RECORDED` and
-`EXECUTOR_DIAGNOSTIC_SYSTEM_NOTICE_RECORDED`, plus `filter.frameId` when needed.
-Both selectors apply normally, including for a child `ROOT_MISSION` frame; notices
-do not bypass filters. Continue the unchanged query while `hasMore` is true.
-Read selected DATA descriptors inline when complete, or follow their ordinary
-`contentRef` through `LOOMSPAN_read_trace_content` ranges and continuations.
-LOGICAL omits physical chunk rows. Each sequence remains an individual event.
-
-Console Records exposes **Diagnostic details** for diagnostic and system-notice records with retained message/JSON, explicit capture states and recorded reasons.
-Frame boundaries supply identity/configuration generation, timing and input;
-recorded executor output or ordinary child tool results remain separate facts.
-An authored ERROR, retry text or arbitrary `outcome` field supplies no invocation
-failure or native attempt classification. Notices have no authored severity.
-Missing evidence establishes no capture cause. A complete retained notice does not
-recover discarded content. Use recorded Framework outcome/failure classification.
+An executor-authored diagnostic with error severity can accompany a successful invocation. Use the invocation result or thrown exception to determine the outcome.
