@@ -91,6 +91,7 @@ class ExecutorGenerationExecutionTest {
             assertThat(bean.invocation.skillConfig()).containsEntry("operation", "echo");
             assertThat(bean.invocation.executorConfig()).isEmpty();
             assertThat(bean.invocation.skillName()).isEqualTo("default:leaf");
+            assertThat(bean.invocation.consumerConfigGenerationId()).isEqualTo(generation.id()).isNotBlank();
             assertThat(bean.invocation.executorConfigGenerationId()).isEqualTo(generation.id());
             verifyNoInteractions(modelFactory, engine);
         } finally { captured.lease().close(); manager.destroy(); }

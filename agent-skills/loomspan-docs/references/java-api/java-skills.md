@@ -113,6 +113,7 @@ Map<String, Object> executorConfig();
 Map<String, Object> consumerExecutorConfig();
 String skillName();
 String executorConfigGenerationId();
+String consumerConfigGenerationId();
 ```
 
 Framework supplies the executing YAML skill's `config` and canonical qualified name,
@@ -125,6 +126,20 @@ invocation class. Invocation performs no live registration lookup or
 configuration rebinding. Domain configuration validation and application resources
 remain application-owned.
 [Executor input transform](../skill-authoring/executor-skills.md#transform-executor-input)
+
+`consumerConfigGenerationId()` is the nonblank process-local ID of the captured
+namespace generation owning the executing YAML leaf. It is supplied even when
+the consumer map is empty or no selector is declared. It equals
+`executorConfigGenerationId()` for same-namespace execution; a foreign parent
+does not determine either identity. Identical-settings publication still gives
+new work a new consumer ID. Retained handoffs keep both original IDs and settings
+across replacement, removal and recreation. Either ID can be matched to its
+namespace generation's existing retirement notification; resource ownership and
+shutdown cleanup remain application responsibilities.
+
+`SkillExecutorTest` validates metadata.
+`ExecutorGenerationExecutionIntegrationTest#leafConsumerConfigurationIsCapturedIndependentlyAcrossParentsAndPublication`
+verifies captured identity, identical-settings rotation and retirement correlation.
 
 There is no public constructor or builder. Captured values are non-null and metadata strings nonblank; valid strings retain their exact text. All four maps are defensively copied recursively into unmodifiable map/list containers, preserving nulls. Other leaves retain identity, including Spring `Resource` handles, arrays and arbitrary application objects. This does not freeze those objects or copy/freeze resource bytes. There is no builder, authentication field, context bag or internal runtime value in the invocation.
 

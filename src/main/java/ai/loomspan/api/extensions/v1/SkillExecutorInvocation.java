@@ -22,12 +22,13 @@ public final class SkillExecutorInvocation
     private final Map<String, Object> consumerExecutorConfig;
     private final String skillName;
     private final String executorConfigGenerationId;
+    private final String consumerConfigGenerationId;
     private final ExecutorDiagnostics diagnostics;
     private final BooleanSupplier cancelled;
     private final Supplier<Optional<Duration>> remaining;
 
     private SkillExecutorInvocation(Map<String, Object> input, Map<String, Object> skillConfig,
-            Map<String, Object> executorConfig, Map<String, Object> consumerExecutorConfig, String skillName, String executorConfigGenerationId,
+            Map<String, Object> executorConfig, Map<String, Object> consumerExecutorConfig, String skillName, String executorConfigGenerationId, String consumerConfigGenerationId,
             BooleanSupplier cancelled, Supplier<Optional<Duration>> remaining, ExecutorDiagnostics diagnostics)
     {
         Objects.requireNonNull(input, "input must not be null");
@@ -38,6 +39,9 @@ public final class SkillExecutorInvocation
         Objects.requireNonNull(executorConfigGenerationId, "executorConfigGenerationId must not be null");
         if (skillName.isBlank()) throw new IllegalArgumentException("skillName must not be blank");
         if (executorConfigGenerationId.isBlank()) throw new IllegalArgumentException("executorConfigGenerationId must not be blank");
+        Objects.requireNonNull(consumerConfigGenerationId, "consumerConfigGenerationId must not be null");
+        if (consumerConfigGenerationId.isBlank()) throw new IllegalArgumentException("consumerConfigGenerationId must not be blank");
+        this.consumerConfigGenerationId = consumerConfigGenerationId;
         this.input = ImmutableContainers.copyMap(input);
         this.skillConfig = ImmutableContainers.copyMap(skillConfig);
         this.executorConfig = ImmutableContainers.copyMap(executorConfig);
@@ -57,6 +61,14 @@ public final class SkillExecutorInvocation
     public Map<String, Object> consumerExecutorConfig() { return consumerExecutorConfig; }
     public String skillName() { return skillName; }
     public String executorConfigGenerationId() { return executorConfigGenerationId; }
+
+    /**
+     * Nonblank process-local ID of the captured generation owning the executing YAML leaf,
+     * even with an empty consumer map or no selector. Equal to the executor owner ID for
+     * same-namespace execution. Retained work keeps this ID and settings across publication
+     * and removal; it correlates with the existing generation retirement notification.
+     */
+    public String consumerConfigGenerationId() { return consumerConfigGenerationId; }
 
     /** Invocation-scoped bounded developer diagnostics; retained handles close with executor work. */
     public ExecutorDiagnostics diagnostics()

@@ -89,9 +89,11 @@ class ExecutorGenerationExecutionIntegrationTest {
                     assertThat(context.getBean(SkillTemplate.class).invoke("caller", "leaf", Map.of()).text()).isEqualTo("owner-second");
                     var bean = context.getBean(Executors.class);
                     assertThat(bean.invocations.getLast().consumerExecutorConfig()).containsEntry("key", "consumer-second");
+                    assertThat(bean.invocations.getLast().consumerConfigGenerationId()).isEqualTo(nextConsumer.generationId());
                     assertThat(bean.invocations.getLast().skillConfig()).containsEntry("value", "consumer-second");
                     assertThat(retained.invoke().text()).isEqualTo("owner-first");
                     assertThat(bean.invocations.getLast().consumerExecutorConfig()).containsEntry("key", "consumer-first");
+                    assertThat(bean.invocations.getLast().consumerConfigGenerationId()).isEqualTo(consumer.generationId());
                     assertThat(bean.invocations.getLast().skillConfig()).containsEntry("value", "consumer-first");
                     assertThat(bean.invocations.getLast().input()).containsEntry("value", "business");
                     assertThat(bean.invocations.getLast().executorConfigGenerationId()).isEqualTo(owner.generationId());
@@ -172,6 +174,7 @@ class ExecutorGenerationExecutionIntegrationTest {
                 assertThat(retired).containsOnlyOnce(infra1.generationId());
                 assertThat(destroyed).hasValue(0);
                 assertThat(template.invoke("caller", "empty", Map.of()).text()).isEqualTo("plain");
+                assertThat(bean.invocations.getLast().consumerConfigGenerationId()).isEqualTo(reloader.snapshot("caller").generationId()).isNotBlank();
                 assertThat(bean.invocations.getLast().executorConfig()).isEmpty();
                 assertThat(bean.invocations.getLast().executorConfigGenerationId()).isEqualTo(infra3.generationId());
                 var views = new ArrayList<SkillExecutionView>();
@@ -330,6 +333,8 @@ class ExecutorGenerationExecutionIntegrationTest {
                     String name = identity.toString();
                     assertThat(template.invoke(identity.namespace(), identity.localName(), Map.of("value", "business")).text()).isEqualTo("owner");
                     var call = bean.invocations.getLast();
+                    assertThat(call.consumerConfigGenerationId()).isEqualTo(reloader.snapshot(identity.namespace()).generationId());
+                    assertThat(call.executorConfigGenerationId()).isEqualTo(owner.generationId());
                     assertThat(call.executorConfig()).containsEntry("version", "owner");
                     assertThat(call.skillConfig()).containsEntry("operation", "echo");
                     assertThat(call.input()).containsEntry("value", "business");
@@ -342,14 +347,32 @@ class ExecutorGenerationExecutionIntegrationTest {
                 assertThat(bean.invocations.getLast().consumerExecutorConfig()).containsEntry("key", "billing-v1");
                 assertThat(bean.invocations.getLast().input()).containsEntry("value", "business");
                 var billingId = reloader.snapshot("billing").generationId();
+                assertThat(bean.invocations.getLast().consumerConfigGenerationId()).isEqualTo(billingId).isNotEqualTo(prepared.generationId()).isNotEqualTo(owner.generationId());
                 var forbidden = new ExecutionConfiguration("loomspan: {executor-config: {billing: {}, infra: {}}}");
                 assertThat(reloader.validate("billing", leaves, forbidden, NamespaceVisibility.PUBLIC).valid()).isFalse();
                 assertThatThrownBy(() -> reloader.prepare("billing", leaves, forbidden, NamespaceVisibility.PUBLIC)).hasMessageContaining("infra");
                 assertThatThrownBy(() -> reloader.prepare("billing", leaves, forbidden, NamespaceVisibility.PUBLIC, Map.of())).hasMessageContaining("infra");
                 assertThat(reloader.snapshot("billing").generationId()).isEqualTo(billingId);
                 assertThat(reloader.snapshot("infra").generationId()).isEqualTo(owner.generationId());
+                template.invoke("billing", "one", Map.of("value", "after-rejection"));
+                assertThat(bean.invocations.getLast().consumerConfigGenerationId()).isEqualTo(billingId);
+                assertThat(bean.invocations.getLast().executorConfigGenerationId()).isEqualTo(owner.generationId());
+                assertThat(bean.invocations.getLast().consumerExecutorConfig()).containsEntry("key", "billing-v1");
+                var retired = new CopyOnWriteArrayList<String>();
+                var retirementSignals = new java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.CountDownLatch>();
+                reloader.onGenerationRetired(id -> {
+                    retired.add(id);
+                    retirementSignals.computeIfAbsent(id, ignored -> new java.util.concurrent.CountDownLatch(1)).countDown();
+                });
                 var retained = handoffs.handoff("billing", "one", Map.of("value", "retained"));
-                publish(reloader, "billing", leaves, consumerConfig("billing", "billing-v2"), NamespaceVisibility.PUBLIC);
+                var identical = publish(reloader, "billing", leaves, consumerConfig("billing", "billing-v1"), NamespaceVisibility.PUBLIC);
+                template.invoke("billing", "one", Map.of("value", "identical"));
+                assertThat(bean.invocations.getLast().consumerConfigGenerationId()).isEqualTo(identical.generationId()).isNotEqualTo(billingId);
+                assertThat(bean.invocations.getLast().consumerExecutorConfig()).containsEntry("key", "billing-v1");
+                assertThat(bean.invocations.getLast().executorConfigGenerationId()).isEqualTo(owner.generationId());
+                var retainedAtRemoval = handoffs.handoff("billing", "one", Map.of("value", "removed"));
+                var replacement = publish(reloader, "billing", leaves, consumerConfig("billing", "billing-v2"), NamespaceVisibility.PUBLIC);
+                assertThat(retired).doesNotContain(billingId, identical.generationId());
                 template.invoke("billing", "two", Map.of("value", "business"));
                 assertThat(bean.invocations.getLast().consumerExecutorConfig()).containsEntry("key", "billing-v2");
                 assertThat(bean.invocations.getLast().executorConfigGenerationId()).isEqualTo(owner.generationId());
@@ -358,13 +381,27 @@ class ExecutorGenerationExecutionIntegrationTest {
                 assertThat(bean.invocations.getLast().consumerExecutorConfig()).containsEntry("key", "billing-v2");
                 template.invoke("other", "one", Map.of());
                 assertThat(bean.invocations.getLast().consumerExecutorConfig()).containsEntry("key", "other-key");
-                publish(reloader, "billing", leaves, new ExecutionConfiguration("loomspan: {}"), NamespaceVisibility.PUBLIC);
+                reloader.remove("billing", replacement.generationId());
+                assertThat(retired).doesNotContain(billingId, identical.generationId());
+                var recreated = publish(reloader, "billing", leaves, new ExecutionConfiguration("loomspan: {}"), NamespaceVisibility.PUBLIC);
                 template.invoke("billing", "one", Map.of("value", "business"));
                 assertThat(bean.invocations.getLast().consumerExecutorConfig()).isEmpty();
+                assertThat(bean.invocations.getLast().consumerConfigGenerationId()).isEqualTo(recreated.generationId());
+                assertThat(retainedAtRemoval.invoke().text()).isEqualTo("owner");
+                assertThat(bean.invocations.getLast().consumerConfigGenerationId()).isEqualTo(identical.generationId());
+                assertThat(bean.invocations.getLast().consumerExecutorConfig()).containsEntry("key", "billing-v1");
+                assertThat(bean.invocations.getLast().executorConfigGenerationId()).isEqualTo(owner.generationId());
+                assertThat(retirementSignals.computeIfAbsent(identical.generationId(), ignored -> new java.util.concurrent.CountDownLatch(1))
+                        .await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                assertThat(retired).containsOnlyOnce(identical.generationId()).doesNotContain(billingId);
                 publish(reloader, "infra", List.of(), config("new-owner"), NamespaceVisibility.PUBLIC);
                 assertThat(retained.invoke().text()).isEqualTo("owner");
                 assertThat(bean.invocations.getLast().consumerExecutorConfig()).containsEntry("key", "billing-v1");
                 assertThat(bean.invocations.getLast().executorConfigGenerationId()).isEqualTo(owner.generationId());
+                assertThat(bean.invocations.getLast().consumerConfigGenerationId()).isEqualTo(billingId);
+                assertThat(retirementSignals.computeIfAbsent(billingId, ignored -> new java.util.concurrent.CountDownLatch(1))
+                        .await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+                assertThat(retired).containsOnlyOnce(billingId);
             });
         }
     }

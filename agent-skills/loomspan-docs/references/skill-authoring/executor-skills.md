@@ -264,6 +264,19 @@ consumer nor the owner ID from `executorConfigGenerationId()`.
 `ExecutorDependencyResolutionTest` and `ExecutorGenerationExecutionIntegrationTest`
 exercise selection, leaf ownership, rotation, omission and retained capture.
 
+`consumerConfigGenerationId()` is the nonblank process-local ID of the captured
+namespace generation owning the executing YAML leaf. It is supplied even when
+the consumer map is empty or no selector is declared. It equals
+`executorConfigGenerationId()` for same-namespace execution; a foreign parent
+does not determine either identity. Identical-settings publication still gives
+new work a new consumer ID. Retained handoffs keep both original IDs and settings
+across replacement, removal and recreation. Either ID can be matched to its
+namespace generation's existing retirement notification; resource ownership and
+shutdown cleanup remain application responsibilities.
+
+Evidence: `ExecutorGenerationExecutionIntegrationTest#leafConsumerConfigurationIsCapturedIndependentlyAcrossParentsAndPublication`
+and `ExecutorGenerationExecutionTest`.
+
 ## Dependency capture and lifecycle
 
 A local executor reference resolves only in the declaring YAML skill's namespace. A qualified reference selects that exact namespace and name without fallback. Same-namespace executors may be Private; foreign executor namespaces MUST be Public. The `default` namespace has no implicit Public visibility. Callable names and executor names have separate indexes, so one qualified identity may exist in both roles. An executor registration alone is never a callable root, child, catalog skill or tool.

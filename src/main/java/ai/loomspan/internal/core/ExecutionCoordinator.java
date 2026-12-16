@@ -190,6 +190,7 @@ public class ExecutionCoordinator
                             {
                                 rawResult = binding.registration().invoker().apply(ExecutorInvocations.create(
                                         executorInput, definition.config(), binding.configuration(), binding.consumerConfiguration(), skillName, binding.generationId(),
+                                        parentBinding.snapshot().generation(definition.identity().namespace()).id(),
                                         mission.lifecycle()::isCancelled, mission.lifecycle()::remainingExecutionTime, diagnostics));
                             }
                             finally { diagnostics.close(); }

@@ -235,6 +235,19 @@ annotation has no configuration path; it can differ from the YAML skill's or
 entry generation. Retained invocations keep that executor generation alive
 across replacement and removal.
 
+`consumerConfigGenerationId()` is the nonblank process-local ID of the captured
+namespace generation owning the executing YAML leaf. It is supplied even when
+the consumer map is empty or no selector is declared. It equals
+`executorConfigGenerationId()` for same-namespace execution; a foreign parent
+does not determine either identity. Identical-settings publication still gives
+new work a new consumer ID. Retained handoffs keep both original IDs and settings
+across replacement, removal and recreation. Either ID can be matched to its
+namespace generation's existing retirement notification; resource ownership and
+shutdown cleanup remain application responsibilities.
+
+`ExecutorGenerationExecutionIntegrationTest#leafConsumerConfigurationIsCapturedIndependentlyAcrossParentsAndPublication`
+verifies consumer identity retention and matching retirement callbacks.
+
 The ID is a useful application key, not a promise that Loomspan creates,
 refreshes, caches or closes pools, clients or other application resources. The
 application must coordinate resource creation and retirement itself; a listener

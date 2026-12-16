@@ -318,7 +318,19 @@ also yield an empty consumer map. Containers are recursively copied and
 unmodifiable; other leaves retain identity. There is no automatic merge.
 A support parent reaching a billing leaf receives billing's settings. Complete
 billing publication rotates fresh work; retained handoffs keep both captured maps.
-`executorConfigGenerationId()` remains the owner's ID. See the
+`executorConfigGenerationId()` remains the owner's ID.
+
+`consumerConfigGenerationId()` is the nonblank process-local ID of the captured
+namespace generation owning the executing YAML leaf. It is supplied even when
+the consumer map is empty or no selector is declared. It equals
+`executorConfigGenerationId()` for same-namespace execution; a foreign parent
+does not determine either identity. Identical-settings publication still gives
+new work a new consumer ID. Retained handoffs keep both original IDs and settings
+across replacement, removal and recreation. Either ID can be matched to its
+namespace generation's existing retirement notification; resource ownership and
+shutdown cleanup remain application responsibilities.
+
+See the
 [shared TypeSafe example](agent-skills/loomspan-docs/references/skill-authoring/typesafe-skills.md).
 
 Executor leaves execute as `SkillKind.JAVA` through captured namespace generations.
