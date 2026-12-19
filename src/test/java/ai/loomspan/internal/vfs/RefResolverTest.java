@@ -18,11 +18,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RefResolverTest {
+    @FunctionalInterface
+    private interface LookupOnlyFileSystem extends VirtualFileSystem {
+        @Override default StoredResource create(LoomspanSession session, String path, String contentType, ResourceWriter writer) {
+            throw new UnsupportedOperationException("Lookup fixture");
+        }
+    }
 
     @Test
     void resolvesOnlyExactRefStrings() {
         LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-1", "test.entry", 2);
-        DefaultRefResolver resolver = new DefaultRefResolver((ignoredSession, ref) ->
+        DefaultRefResolver resolver = new DefaultRefResolver((LookupOnlyFileSystem) (ignoredSession, ref) ->
                 new ByteArrayResource(("resolved:" + ref.raw()).getBytes(StandardCharsets.UTF_8)));
 
         assertThat(readResource(resolver.resolveArgument("ref://artifacts/abc123", session)))
@@ -34,13 +40,14 @@ class RefResolverTest {
         assertThat(resolver.resolveArgument(" ref://artifacts/abc123", session))
                 .isEqualTo(" ref://artifacts/abc123");
         assertThat(resolver.resolveArgument("hello", session)).isEqualTo("hello");
+        assertThat(resolver.resolveArgument("ref://a\u00a0b", session)).isEqualTo("ref://a\u00a0b");
         assertThat(resolver.resolveArgument(42, session)).isEqualTo(42);
     }
 
     @Test
     void resolvesExactRefStringsInsideNestedMapsAndLists() {
         LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-1", "test.entry", 2);
-        DefaultRefResolver resolver = new DefaultRefResolver((ignoredSession, ref) ->
+        DefaultRefResolver resolver = new DefaultRefResolver((LookupOnlyFileSystem) (ignoredSession, ref) ->
                 new ByteArrayResource(("resolved:" + ref.raw()).getBytes(StandardCharsets.UTF_8)));
 
         Map<String, Object> resolved = resolver.resolveArguments(Map.of(
@@ -67,7 +74,7 @@ class RefResolverTest {
     void preservesBinaryResourcePayloadsForLaterConsumers() throws Exception {
         LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-binary", "test.entry", 2);
         byte[] expected = new byte[]{0x00, 0x01, (byte) 0xFE, (byte) 0xFF, 0x41};
-        DefaultRefResolver resolver = new DefaultRefResolver((ignoredSession, ref) -> new ByteArrayResource(expected));
+        DefaultRefResolver resolver = new DefaultRefResolver((LookupOnlyFileSystem) (ignoredSession, ref) -> new ByteArrayResource(expected));
 
         Object resolved = resolver.resolveArgument("ref://artifacts/raw.bin", session);
 
@@ -80,7 +87,7 @@ class RefResolverTest {
     @Test
     void leavesNonLeafContainersUntouchedWhenNoExactRefLeafExists() {
         LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-nonleaf", "test.entry", 2);
-        DefaultRefResolver resolver = new DefaultRefResolver((ignoredSession, ref) ->
+        DefaultRefResolver resolver = new DefaultRefResolver((LookupOnlyFileSystem) (ignoredSession, ref) ->
                 new ByteArrayResource(("resolved:" + ref.raw()).getBytes(StandardCharsets.UTF_8)));
 
         Map<String, Object> resolved = resolver.resolveArguments(Map.of(
@@ -102,7 +109,7 @@ class RefResolverTest {
     @Test
     void propagatesUnderlyingResolutionFailures() {
         LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-errors", "test.entry", 2);
-        DefaultRefResolver resolver = new DefaultRefResolver((ignoredSession, ref) -> {
+        DefaultRefResolver resolver = new DefaultRefResolver((LookupOnlyFileSystem) (ignoredSession, ref) -> {
             throw new IllegalArgumentException("Unknown ref '" + ref.raw() + "'");
         });
 
@@ -120,7 +127,7 @@ class RefResolverTest {
                 throw new AssertionError("DefaultRefResolver should not check resource existence");
             }
         };
-        DefaultRefResolver resolver = new DefaultRefResolver((ignoredSession, ref) -> resource);
+        DefaultRefResolver resolver = new DefaultRefResolver((LookupOnlyFileSystem) (ignoredSession, ref) -> resource);
 
         Object resolved = resolver.resolveArgument("ref://artifacts/root.txt", session);
 
@@ -130,7 +137,7 @@ class RefResolverTest {
     @Test
     void nestedContainersStillResolveToResourceLeaves() {
         LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-nested", "test.entry", 2);
-        DefaultRefResolver resolver = new DefaultRefResolver((ignoredSession, ref) ->
+        DefaultRefResolver resolver = new DefaultRefResolver((LookupOnlyFileSystem) (ignoredSession, ref) ->
                 new ByteArrayResource(("resolved:" + ref.relativePath()).getBytes(StandardCharsets.UTF_8)));
 
         Map<String, Object> resolved = resolver.resolveArguments(Map.of(
@@ -152,7 +159,7 @@ class RefResolverTest {
     void contractBackedResolutionPreservesRefStringsOutsideDedicatedRefNodes() {
         LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId(
                 "session-contract", "test.entry", 2);
-        DefaultRefResolver resolver = new DefaultRefResolver((ignoredSession, ref) ->
+        DefaultRefResolver resolver = new DefaultRefResolver((LookupOnlyFileSystem) (ignoredSession, ref) ->
                 new ByteArrayResource(("resolved:" + ref.relativePath()).getBytes(StandardCharsets.UTF_8)));
         SkillInputContract contract = new SkillInputContractResolver().resolveFromToolSchema("""
                 {

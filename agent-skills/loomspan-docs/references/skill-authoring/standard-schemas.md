@@ -181,6 +181,25 @@ nodes: root, `properties` values, `items`, and schema-valued
 `additionalProperties`. Similarly named ordinary properties are preserved.
 Canonical schemas retain the annotations and every original accepted value.
 
+## Session references
+
+Resolution selects complete, whitespace-free `ref://` strings at eligible leaves;
+text containing a reference remains literal. Reference paths use slash-separated
+UTF-8 percent-encoded components. For example, `April Invoice.pdf`,
+`April%20Invoice.pdf`, `a+b.pdf` and `résumé.pdf` have references
+`ref://April%20Invoice.pdf`, `ref://April%2520Invoice.pdf`, `ref://a%2Bb.pdf`
+and `ref://r%C3%A9sum%C3%A9.pdf`. Decode each component exactly once; plus remains
+plus. Malformed escapes, invalid UTF-8, decoded separators, empty components,
+backslashes and dot components fail rather than being repaired.
+
+Only completed resources registered in the current session resolve. An existing
+file alone grants no access. Cross-namespace children share their entry session's
+registration. Resolved resources expose independent read-only streams and recorded
+metadata, without physical file, URL, URI or relative-path access. Creation remains
+an internal runtime operation; there is no supported application-facing resource
+creation API. `VfsRefTest`, `SessionResourceStorageTest`, `VirtualFileSystemTest`
+and `DefaultMissionInputMaterializerTest` cover identity and local resolution.
+
 ## Attachment materialization and recorded descriptors
 
 At declared attachment leaves, inputs MAY be strict `ref://` strings or repeatable

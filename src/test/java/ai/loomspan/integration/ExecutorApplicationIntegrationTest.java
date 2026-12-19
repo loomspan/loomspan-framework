@@ -84,7 +84,7 @@ class ExecutorApplicationIntegrationTest {
                         assertThat(context).hasNotFailed();
                         var writer = context.getBean(FileWriter.class);
                         writer.vfs = context.getBean(SessionLocalVirtualFileSystem.class);
-                        try {
+                        {
                             var views = new ArrayList<SkillExecutionView>();
                             assertThat(context.getBean(SkillTemplate.class).invoke("default", "parent", Map.of(), views::add).text()).isEqualTo("DONE");
                             assertThat(beans.httpInvocation.input().get("attachment")).isInstanceOf(Resource.class);
@@ -94,7 +94,7 @@ class ExecutorApplicationIntegrationTest {
                             assertThatThrownBy(() -> context.getBean(SkillTemplate.class).invoke("default", "http",
                                     Map.of("message", "missing", "attachment", "ref://unknown.txt")))
                                     .isInstanceOf(SkillException.class).hasStackTraceContaining("Unknown ref");
-                        } finally { writer.cleanup(); }
+                        }
                     });
             assertThat(application.takeRequest(2, TimeUnit.SECONDS).getBody().readUtf8()).isEqualTo("session file bytes");
             assertThat(application.getRequestCount()).isOne();
@@ -201,18 +201,11 @@ class ExecutorApplicationIntegrationTest {
 
     public static class FileWriter {
         SessionLocalVirtualFileSystem vfs;
-        Path file;
+        ai.loomspan.internal.vfs.StoredResource resource;
         @SkillMethod(name = "write-file", description = "Create the fixture session file")
         public String write() throws Exception {
-            file = vfs.sessionRoot(ExecutionBindingScope.requireCurrent().session()).resolve("payload.txt");
-            Files.createDirectories(file.getParent()); Files.writeString(file, "session file bytes");
-            return "ref://payload.txt";
-        }
-        void cleanup() {
-            if (file != null) {
-                try { Files.deleteIfExists(file); Files.deleteIfExists(file.getParent()); }
-                catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
-            }
+            resource = vfs.create(ExecutionBindingScope.requireCurrent().session(), "payload.txt", null, out -> out.write("session file bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            return resource.reference();
         }
     }
 }

@@ -19,7 +19,8 @@ public class DefaultRefResolver implements RefResolver
     public Object resolveArgument(Object value, LoomspanSession session)
     {
         Objects.requireNonNull(session, "session must not be null");
-        if (!(value instanceof String text) || !STRICT_REF_PATTERN.matcher(text).matches())
+        if (!(value instanceof String text) || !STRICT_REF_PATTERN.matcher(text).matches()
+                || text.codePoints().anyMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c)))
         {
             return value;
         }

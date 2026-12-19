@@ -11,4 +11,12 @@ public interface VirtualFileSystem
     }
 
     Resource resolve(LoomspanSession session, VfsRef ref);
+
+    default StoredResource create(LoomspanSession session, String path, String contentType, java.io.InputStream source) throws java.io.IOException
+    {
+        java.util.Objects.requireNonNull(source, "source");
+        return create(session, path, contentType, destination -> source.transferTo(destination));
+    }
+
+    StoredResource create(LoomspanSession session, String path, String contentType, ResourceWriter writer) throws java.io.IOException;
 }

@@ -38,6 +38,8 @@ public final class LoomspanSession
     private final String sessionId;
     @JsonIgnore
     private final String entrySkill;
+    @JsonIgnore
+    private final String entryNamespace;
     private final int maxDepth;
     @JsonIgnore
     private final Clock clock;
@@ -93,6 +95,7 @@ public final class LoomspanSession
     {
         this.sessionId = requireNonBlank(sessionId, "sessionId");
         this.entrySkill = EntrySkillIdentity.normalize(entrySkill);
+        this.entryNamespace = Objects.requireNonNull(namespaceMetadata, "namespaceMetadata").entryNamespace();
         if (maxDepth <= 0)
         {
             throw new IllegalArgumentException("maxDepth must be greater than zero");
@@ -131,6 +134,9 @@ public final class LoomspanSession
         this.sessionUsage = sessionUsage;
         this.authentication = authentication;
     }
+
+    @JsonIgnore
+    public String entryNamespace() { return entryNamespace; }
 
     void attachAdmittedRoot(FrameworkExecutionLifecycle.AdmittedRoot admittedRoot)
     {

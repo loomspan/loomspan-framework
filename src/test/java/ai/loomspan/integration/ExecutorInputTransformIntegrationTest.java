@@ -208,13 +208,11 @@ class ExecutorInputTransformIntegrationTest {
                     assertThat(event.type()).isEqualTo("SKILL_FINISHED");
                     assertThat(event.details()).containsEntry("status", "failed");
                 }));
-                try {
+                {
                     assertThatThrownBy(() -> template.invoke("default", "parent", Map.of()))
                             .isInstanceOf(SkillException.class)
-                            .hasStackTraceContaining("Input at /file must be a JSON value; found org.springframework.core.io.FileSystemResource");
-                    assertThat(writer.file).isNotNull().exists();
-                } finally {
-                    writer.cleanup();
+                            .hasStackTraceContaining("Input at /file must be a JSON value; found ai.loomspan.internal.vfs.StoredResource");
+                    assertThat(writer.resource).isNotNull();
                 }
                 assertThat(calls).hasValue(0);
             });

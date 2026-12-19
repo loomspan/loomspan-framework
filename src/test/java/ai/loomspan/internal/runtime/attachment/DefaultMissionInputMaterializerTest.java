@@ -32,19 +32,18 @@ class DefaultMissionInputMaterializerTest
     void materializesRefAttachmentToDescriptorAndResource() throws Exception
     {
         LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.create(8, "default:test-entry");
-        Path file = tempDir.resolve(session.getSessionId()).resolve("forms").resolve("ticket.jpg");
-        Files.createDirectories(file.getParent());
-        Files.write(file, jpegBytes());
-        DefaultMissionInputMaterializer materializer = materializer(DataSize.ofMegabytes(1));
+        SessionLocalVirtualFileSystem vfs = new SessionLocalVirtualFileSystem(tempDir);
+        var stored = vfs.create(session, "forms/ticket %.jpg", null, out -> out.write(jpegBytes()));
+        DefaultMissionInputMaterializer materializer = new DefaultMissionInputMaterializer(new DefaultRefResolver(vfs), new SkillInputContractResolver(), DataSize.ofMegabytes(1));
 
         RenderedMissionInput rendered = materializer.materialize(
                 session,
                 definition(),
                 "Extract ticket",
-                Map.of("image", "ref://forms/ticket.jpg"));
+                Map.of("image", stored.reference()));
 
         assertThat(rendered.attachments()).hasSize(1);
-        assertThat(rendered.attachments().get(0).resource()).isInstanceOf(FileSystemResource.class);
+        assertThat(rendered.attachments().get(0).resource()).isSameAs(stored);
         assertThat(rendered.traceSafeInput().get("image")).isInstanceOf(Map.class);
         assertThat(rendered.userText()).contains("\"attachment\" : true", "\"contentType\" : \"image/jpeg\"");
         assertThat(rendered.userText()).doesNotContain("image-bytes");

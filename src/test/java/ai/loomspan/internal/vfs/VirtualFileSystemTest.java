@@ -26,6 +26,9 @@ class VirtualFileSystemTest {
     void resolveStringBridgeDelegatesThroughTypedContract() {
         AtomicReference<VfsRef> resolvedRef = new AtomicReference<>();
         VirtualFileSystem vfs = new VirtualFileSystem() {
+            @Override public StoredResource create(LoomspanSession session, String path, String contentType, ResourceWriter writer) {
+                throw new UnsupportedOperationException();
+            }
             @Override
             public Resource resolve(LoomspanSession session, VfsRef ref) {
                 resolvedRef.set(ref);
@@ -45,9 +48,7 @@ class VirtualFileSystemTest {
         LoomspanSession first = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-1", "test.entry", 2);
         LoomspanSession second = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-2", "test.entry", 2);
 
-        Path firstFile = vfs.sessionRoot(first).resolve("artifacts/message.txt");
-        Files.createDirectories(firstFile.getParent());
-        Files.writeString(firstFile, "hello", StandardCharsets.UTF_8);
+        vfs.create(first, "artifacts/message.txt", null, out -> out.write("hello".getBytes(StandardCharsets.UTF_8)));
 
         assertThat(vfs.resolve(first, "ref://artifacts/message.txt").getContentAsString(StandardCharsets.UTF_8))
                 .isEqualTo("hello");
@@ -62,9 +63,7 @@ class VirtualFileSystemTest {
         LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-binary", "test.entry", 2);
 
         byte[] expected = new byte[]{0x00, 0x01, (byte) 0xFE, (byte) 0xFF, 0x41};
-        Path binaryFile = vfs.sessionRoot(session).resolve("artifacts/payload.bin");
-        Files.createDirectories(binaryFile.getParent());
-        Files.write(binaryFile, expected);
+        vfs.create(session, "artifacts/payload.bin", null, out -> out.write(expected));
 
         Resource resource = vfs.resolve(session, "ref://artifacts/payload.bin");
 
@@ -78,7 +77,7 @@ class VirtualFileSystemTest {
 
         assertThatThrownBy(() -> vfs.resolve(session, "ref://../other-session/secret.txt"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("escapes the session namespace");
+                .hasMessageContaining("Malformed ref");
     }
 
     @Test
@@ -112,18 +111,17 @@ class VirtualFileSystemTest {
 
         assertThatThrownBy(() -> vfs.resolve(session, VfsRef.parse("ref://../other-session/secret.txt")))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("escapes the session namespace");
+                .hasMessageContaining("Malformed ref");
     }
 
     @Test
     void rejectsSessionIdsThatEscapeTheConfiguredVfsRoot() {
         SessionLocalVirtualFileSystem vfs = new SessionLocalVirtualFileSystem(tempDir);
-        LoomspanSession session = mock(LoomspanSession.class);
-        when(session.getSessionId()).thenReturn("../escaped-session");
+        LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("../escaped-session", "test.entry", 2);
 
         assertThatThrownBy(() -> vfs.resolve(session, "ref://artifacts/secret.txt"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("escapes the VFS root");
+                .hasMessageContaining("Unknown ref");
     }
 
     @Test
@@ -131,9 +129,7 @@ class VirtualFileSystemTest {
         SessionLocalVirtualFileSystem vfs = new SessionLocalVirtualFileSystem(tempDir);
         LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-nested", "test.entry", 2);
 
-        Path nestedFile = vfs.sessionRoot(session).resolve("artifacts/reports/2026/summary.txt");
-        Files.createDirectories(nestedFile.getParent());
-        Files.writeString(nestedFile, "nested hello", StandardCharsets.UTF_8);
+        vfs.create(session, "artifacts/reports/2026/summary.txt", null, out -> out.write("nested hello".getBytes(StandardCharsets.UTF_8)));
 
         Resource resource = vfs.resolve(session, "ref://artifacts/reports/2026/summary.txt");
 
