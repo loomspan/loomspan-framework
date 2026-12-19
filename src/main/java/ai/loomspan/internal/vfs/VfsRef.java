@@ -8,7 +8,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 
-record VfsRef(String raw, String relativePath)
+public record VfsRef(String raw, String relativePath)
 {
     static VfsRef named(String path)
     {
@@ -24,7 +24,7 @@ record VfsRef(String raw, String relativePath)
         return new VfsRef(encoded.toString(), path);
     }
 
-    static VfsRef parse(String raw)
+    public static VfsRef parse(String raw)
     {
         Objects.requireNonNull(raw, "ref must not be null");
         if (!raw.startsWith("ref://") || raw.codePoints().anyMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c)))

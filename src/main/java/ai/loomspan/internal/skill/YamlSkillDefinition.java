@@ -24,15 +24,6 @@ public final class YamlSkillDefinition
     public boolean hasInputTransform() { return manifest.compiledInputTransform() != null; }
     public boolean hasOutputTransform() { return manifest.compiledOutputTransform() != null; }
 
-    public void validateTransformInput(Map<String, Object> input) {
-        if (!hasInputTransform()) return;
-        try {
-            ExecutorTransform.requireJsonInput(input);
-        } catch (IllegalArgumentException ex) {
-            throw invalidExecutorInput(ex);
-        }
-    }
-
     public Map<String, Object> executorInput(Map<String, Object> resolvedInput) {
         var transform = manifest.compiledInputTransform();
         if (transform == null) return resolvedInput;

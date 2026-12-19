@@ -148,7 +148,7 @@ deliverable, factually correct, or safe for an application operation.
 | --- | --- |
 | `x-loomspan-attachment` | INPUT string leaf, including a nullable string; exact object fields `media_type` and `allowed_content_types` |
 | `x-loomspan-evidence` | One nonblank string on an immediate root model OUTPUT property only; executor schemas reject it during preparation |
-| `x-loomspan-runtime-ref-capable` | Boolean on GENERATED INPUT string leaves only; authored declarations are rejected |
+| `x-loomspan-resource` | Boolean on authored and generated INPUT string leaves, including nullable string leaves |
 
 An attachment's `media_type` MUST be one of `image`, `pdf`, `audio`, `video`,
 `file`. `allowed_content_types` MUST be a nonempty array of nonblank, syntactically
@@ -320,8 +320,7 @@ Validation preserves exact values, property names, omission and permitted null.
 Numeric and boolean strings are not coerced; date strings must satisfy the
 standard format rather than being rewritten.
 
-Generated Resource, InputStream and byte[] leaves retain their internal runtime
-marker. Direct handles at those leaves pass a type gate without reading content;
+Generated SkillResource, Resource, InputStream and byte[] leaves carry `x-loomspan-resource: true`. Direct handles at those leaves pass a type gate without reading content;
 actual JSON strings and nulls still satisfy the canonical leaf assertions. Every
 array item and map value is checked independently. Standard surrounding required,
 closed-object, sibling and array-bound assertions remain effective. Binding owns
@@ -370,3 +369,8 @@ Planning owns a separate generated native contract and accepts raw JSON only. It
 Actual planner and engine tests cover canonical semantics, bindings/evidence, exact model-origin decimal values, explicit-null argument-root rejection, omission/nested-null controls, bounded correction, required work and final-phase tool prohibition. Loopback planner initial/correction requests retain 4096 total-generation caps and accepted route options for direct Responses, OpenRouter, Meta, Ollama and Anthropic. Independent calls preserve formatting isolation. These local tests do not establish hosted enforcement or full application/public invocation. Catalog boundaries have their own integration checks; hosted enforcement remains separate.
 
 Untransformed generic executor inputs resolve whole session references recursively; explicit schemas retain declared reference selection. See [executor resource lifetime](executor-skills.md#invocation-scoped-binary-resources). `ExecutorResourceIntegrationTest` covers public producer/consumer exchange.
+
+A non-null marked JSON value must be a complete well-formed `ref://` string.
+Missing values and null follow ordinary requiredness and nullability. False markers
+select literal JSON values. Authorized executor preparation verifies availability
+even when JSLT drops a marked field. See [executor preparation](executor-skills.md#resource-input-preparation).

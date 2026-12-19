@@ -74,7 +74,7 @@ class JavaInputDeclarationTest {
         var bean=new ResourceBean();var capability=register(bean);
         var handle=new org.springframework.core.io.ByteArrayResource(new byte[]{1});
         capability.invoker().invoke(Map.of("value",handle));assertThat(bean.received).isSameAs(handle);
-        assertThat(property(capability,"value").path("x-loomspan-runtime-ref-capable").asBoolean()).isTrue();
+        assertThat(property(capability,"value").path("x-loomspan-resource").asBoolean()).isTrue();
         assertThat(property(capability,"value").path("type").asText()).isEqualTo("string");
     }
     record Name(String firstName) { }
@@ -187,8 +187,8 @@ class JavaInputDeclarationTest {
         var c=register(new Descriptions());
         for(var entry:Map.of("resource","  authored\nresource  ","stream","authored stream","bytes","authored bytes").entrySet()) {
             var node=property(c,entry.getKey());assertThat(node.path("description").asText()).isEqualTo(entry.getValue());
-            assertThat(node.path("type").asText()).isEqualTo("string");assertThat(node.path("x-loomspan-runtime-ref-capable").asBoolean()).isTrue();
-            assertThat(c.inputContract().schema().providerTree().path("properties").path(entry.getKey()).has("x-loomspan-runtime-ref-capable")).isFalse();
+            assertThat(node.path("type").asText()).isEqualTo("string");assertThat(node.path("x-loomspan-resource").asBoolean()).isTrue();
+            assertThat(c.inputContract().schema().providerTree().path("properties").path(entry.getKey()).has("x-loomspan-resource")).isFalse();
         }
         assertThat(property(c,"fallback").path("description").asText()).isEqualTo("Provide a ref:// URI for the resource content.");
         assertThat(c.inputContract().schema().tree().path("required").toString()).isEqualTo("[\"resource\",\"bytes\",\"fallback\"]");
@@ -198,7 +198,7 @@ class JavaInputDeclarationTest {
     @Test void runtimeLeavesPrecedeBeanExpansionAtEveryLocation() {
         var c=register(new RuntimeBean());var props=property(c,"resources").path("properties");
         for(var n:List.of(props.path("direct"),props.path("items").path("items"),props.path("values").path("additionalProperties"),props.path("bytes"),props.path("stream")))
-            assertThat(n.path("x-loomspan-runtime-ref-capable").asBoolean()).isTrue();
+            assertThat(n.path("x-loomspan-resource").asBoolean()).isTrue();
     }
     static class UntouchableResource extends AbstractResource {
         int reads;
@@ -333,7 +333,7 @@ class JavaInputDeclarationTest {
     @Test void effectivePropertyNamesAlsoOwnRuntimeMarkers() {
         var app=JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
         var c=register(new RuntimeNamingBean(),SkillMethodBeanPostProcessor.create(app,LoomspanJacksonCodecs.defaults().schemaTree()));
-        assertThat(property(c,"value").at("/properties/file_content/x-loomspan-runtime-ref-capable").asBoolean()).isTrue();
+        assertThat(property(c,"value").at("/properties/file_content/x-loomspan-resource").asBoolean()).isTrue();
         assertThat(property(c,"value").path("properties").has("fileContent")).isFalse();
     }
     static class DefaultDescriptions {
@@ -344,7 +344,7 @@ class JavaInputDeclarationTest {
         var c=register(new DefaultDescriptions());
         assertThat(property(c,"resource").path("description").asText()).isEqualTo("Provide a ref:// URI for the resource content.");
         assertThat(property(c,"stream").path("description").asText()).isEqualTo("Provide a ref:// URI for the stream content.");
-        assertThat(property(c,"bytes").path("description").asText()).isEqualTo("Provide a ref:// URI for binary content or an inline string value when appropriate.");
+        assertThat(property(c,"bytes").path("description").asText()).isEqualTo("Provide a ref:// URI for binary content.");
     }
     static class ConcreteHandles { Object received; @SkillMethod(description="concrete") String handles(ArrayList<Resource> value){received=value;return "ok";} }
     @Test void concreteResourceContainerRemainsAssignableWithoutSerializingChildren() {

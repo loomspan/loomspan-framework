@@ -154,10 +154,8 @@ public class ExecutionCoordinator
 
         if (missionInput != null && !missionInput.isEmpty())
         {
-            // Trace recording serializes the original input before reference resolution.
-            if (definition != null && definition.form() == YamlSkillDefinition.Form.EXECUTOR)
-                try { definition.validateTransformInput(missionInput); }
-                catch (ContractFailures.Transform ex) { throw ex.ownedBy(session.getSessionId()); }
+            // Host storage is represented structurally; authorized preparation records reference identities.
+
             frameParameters.put("missionInput", definition == null
                     ? traceSafeJavaInput(missionInput)
                     : traceSafeMissionInput(definition, missionInput));
@@ -175,9 +173,12 @@ public class ExecutionCoordinator
                 return missionWorkExecutor.execute(session, skillName, () -> {
                     try (var ignored = scopedAuthentication.open(caller))
                     {
-                        var resolved = refResolver.resolveArguments(missionInput == null ? Map.of() : missionInput,
-                                session, rootCapability.inputContract());
-                        if (definition != null && definition.form() == YamlSkillDefinition.Form.EXECUTOR) {
+                        boolean executor = definition != null && definition.form() == YamlSkillDefinition.Form.EXECUTOR;
+                        var resolved = executor
+                                ? refResolver.prepareExecutorInput(missionInput, session, rootCapability.inputContract(), definition.hasInputTransform())
+                                : refResolver.resolveArguments(missionInput == null ? Map.of() : missionInput, session, rootCapability.inputContract());
+                        if (executor) {
+                            recordExecutorCompletion(ExecutionBindingScope.requireCurrent(), frame, Map.of("missionInput", traceSafeJavaInput(resolved)));
                             Map<String, Object> executorInput;
                             try { executorInput = definition.executorInput(resolved); }
                             catch (ContractFailures.Transform ex) { throw ex.ownedBy(session.getSessionId()); }
@@ -489,7 +490,7 @@ public class ExecutionCoordinator
     {
         if (!definition.hasDeclaredInputSchema())
         {
-            return value;
+            return traceSafeJavaInput(value);
         }
         return traceSafeNode(definition.inputSchema().tree(), value, "");
     }
@@ -498,7 +499,11 @@ public class ExecutionCoordinator
     {
         if (value instanceof Resource || value instanceof java.io.InputStream || value instanceof byte[])
         {
-            return Map.of("source", "resource", "redacted", true);
+            if (value instanceof ai.loomspan.api.SkillResource resource) {
+                try { return resource.reference(); }
+                catch (RuntimeException unavailable) { /* Authorized preparation reports the failing input path. */ }
+            }
+            return Map.of("javaType", value.getClass().getName());
         }
         if (value instanceof Map<?, ?> values)
         {
@@ -510,11 +515,18 @@ public class ExecutionCoordinator
         {
             return values.stream().map(this::traceSafeJavaInput).toList();
         }
+        if (value != null && value.getClass().isArray()) {
+            var safe = new ArrayList<Object>();
+            for (int i = 0; i < java.lang.reflect.Array.getLength(value); i++)
+                safe.add(traceSafeJavaInput(java.lang.reflect.Array.get(value, i)));
+            return safe;
+        }
         return value;
     }
 
     private Object traceSafeNode(tools.jackson.databind.JsonNode schema, Object value, String path)
     {
+        if (value instanceof Resource || value instanceof java.io.InputStream || value instanceof byte[]) return traceSafeJavaInput(value);
         if (schema == null || value == null)
         {
             return value;

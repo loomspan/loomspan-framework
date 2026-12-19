@@ -24,7 +24,7 @@ class CanonicalSchemaTest {
     @Test void evidenceExactNamesAndAnnotationNamedDataPropertiesSurviveProviderExtraction() {
         var tree = (ObjectNode) json("{\"type\":\"object\",\"properties\":{}}");
         var properties = (ObjectNode) tree.get("properties");
-        for (String name : List.of("Name", "name", " name ", "x-loomspan-evidence", "x-loomspan-attachment", "x-loomspan-runtime-ref-capable")) {
+        for (String name : List.of("Name", "name", " name ", "x-loomspan-evidence", "x-loomspan-attachment", "x-loomspan-resource")) {
             properties.set(name, json("{\"type\":\"string\",\"description\":\"data property\",\"x-loomspan-evidence\":\"  child  \"}"));
         }
         var schema = COMPILER.compile(tree, Role.OUTPUT, Origin.AUTHORED);
@@ -42,9 +42,9 @@ class CanonicalSchemaTest {
         for(String type:List.of("object","array","integer","boolean")) assertThrows(DeclarationException.class,()->compile(root(attached("\""+type+"\"")),Role.INPUT));
     }
     @Test void generatedRuntimeMarkerAndEvidencePlacementPreserveOriginalText() {
-        String marker=root("{\"type\":[\"string\",\"null\"],\"x-loomspan-runtime-ref-capable\":true}");
-        var generated=COMPILER.compile(marker,Role.INPUT,Origin.GENERATED);assertFalse(generated.providerTree().at("/properties/x").has("x-loomspan-runtime-ref-capable"));
-        assertThrows(DeclarationException.class,()->compile(marker,Role.INPUT));
+        String marker=root("{\"type\":[\"string\",\"null\"],\"x-loomspan-resource\":true}");
+        var generated=COMPILER.compile(marker,Role.INPUT,Origin.GENERATED);assertFalse(generated.providerTree().at("/properties/x").has("x-loomspan-resource"));
+        assertNotNull(compile(marker,Role.INPUT));
         for(Role role:List.of(Role.OUTPUT,Role.PLANNING)) assertThrows(DeclarationException.class,()->COMPILER.compile(marker,role,Origin.GENERATED));
         assertThrows(DeclarationException.class,()->COMPILER.compile(marker.replace(":true",":1"),Role.INPUT,Origin.GENERATED));
         String expression="  child and (other)\n ";

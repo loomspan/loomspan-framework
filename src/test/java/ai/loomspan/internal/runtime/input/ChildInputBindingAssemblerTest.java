@@ -10,6 +10,14 @@ import static org.assertj.core.api.Assertions.*;
 
 class ChildInputBindingAssemblerTest
 {
+    @Test void wholeAndNestedResourceResultsPreserveEqualLiteralCaptions() {
+        for (String path : List.of("", "/document")) {
+            String raw = path.isEmpty() ? "ref://document.txt" : "{\"document\":\"ref://document.txt\"}";
+            var accepted = new MissionContext.CompletedTaskResult("producer-task", "default:producer", raw);
+            var assembled = assembler.assemble(Map.of(), List.of(result("/document", path), result("/caption", path)), Map.of(), List.of(accepted), "parent");
+            assertThat(assembled.arguments()).containsEntry("document", "ref://document.txt").containsEntry("caption", "ref://document.txt");
+        }
+    }
     private final ChildInputBindingAssembler assembler = new ChildInputBindingAssembler();
 
     private ChildInputBinding input(String destination, String source)

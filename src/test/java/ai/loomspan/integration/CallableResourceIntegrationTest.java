@@ -33,7 +33,66 @@ class CallableResourceIntegrationTest {
     });
   }
  }
- record Upload(String key, SkillResource document) {}
+ @Test void publicRolesExchangeBareAndStructuredResources() throws Exception {
+  Files.writeString(directory.resolve("executor-producer.yaml"), "name: executor-producer\ndescription: Create document\nexecutor: matrix-producer\n");
+  Files.writeString(directory.resolve("executor-consumer.yaml"), """
+    name: executor-consumer
+    description: Consume document
+    executor: matrix-consumer
+    input_schema:
+      type: object
+      properties:
+        document: {type: string, x-loomspan-resource: true}
+        caption: {type: string}
+      required: [document, caption]
+    """);
+  for (String producer : List.of("callable-producer", "executor-producer"))
+   for (String consumer : List.of("callable-consumer", "executor-consumer"))
+    for (boolean structured : List.of(false, true)) {
+     Files.writeString(directory.resolve("matrix-root.yaml"), "name: matrix-root\ndescription: Exchange content\nmodel: local\nallowed_skills: [{name: default:" + producer + "}, {name: default:" + consumer + "}]\n");
+     try (var provider = new MockWebServer()) {
+      provider.enqueue(ExplicitJavaFailureHandlingIntegrationTest.tool("default:" + producer, "p", "{\"structured\":" + structured + "}", ""));
+      provider.enqueue(ExplicitJavaFailureHandlingIntegrationTest.tool("default:" + consumer, "c", "{\"document\":\"ref://matrix.txt\",\"caption\":\"ref://matrix.txt\"}", ""));
+      provider.enqueue(ExplicitJavaFailureHandlingIntegrationTest.text("DONE")); provider.start();
+      var app = new MatrixApplication();
+      new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(LoomspanJacksonAutoConfiguration.class, LoomspanAutoConfiguration.class, LoomspanAiAutoConfiguration.class))
+       .withBean(MatrixApplication.class, () -> app)
+       .withPropertyValues("loomspan.skills.locations=" + directory.toUri() + "*.yaml", "loomspan.connections.local.driver=openai", "loomspan.connections.local.base-url=" + provider.url("/v1"), "loomspan.connections.local.api-key=fixture", "loomspan.models.local.connection=local", "loomspan.models.local.provider-model=fixture")
+       .run(context -> {
+        assertThat(context).hasNotFailed();
+        assertThat(context.getBean(SkillTemplate.class).invoke("default", "matrix-root", Map.of()).text()).isEqualTo("DONE");
+        assertThat(app.read).isEqualTo("matrix");
+        assertThatThrownBy(app.consumerHandle::getInputStream).isInstanceOf(IOException.class);
+       });
+     }
+    }
+ }
+ static class MatrixApplication {
+  SkillResource producerHandle, consumerHandle; SkillResources producerService; String read;
+  Object create(SkillResources resources, boolean structured) throws IOException {
+   producerService = resources;
+   var first = resources.create("matrix.txt", null, new ByteArrayInputStream("matrix".getBytes()));
+   var second = resources.create(null, null, out -> out.write("other".getBytes()));
+   assertThat(second.reference()).startsWith("ref://"); producerHandle = first;
+   return structured ? Map.of("document", first) : first;
+  }
+  @SkillMethod(name="callable-producer", description="Create document")
+  public Object callableProducer(SkillResources resources, boolean structured) throws IOException { return create(resources, structured); }
+  @SkillExecutor(name="matrix-producer")
+  public Object executorProducer(ai.loomspan.api.extensions.v1.SkillExecutorInvocation call) throws IOException { return create(call.resources(), Boolean.TRUE.equals(call.input().get("structured"))); }
+  String consume(SkillResources resources, Object document, String caption) throws IOException {
+   assertThat(caption).isEqualTo("ref://matrix.txt");
+   assertThatThrownBy(producerHandle::reference).isInstanceOf(IllegalStateException.class);
+   assertThatThrownBy(() -> producerService.resolve(caption)).isInstanceOf(RuntimeException.class);
+   consumerHandle = resources.resolve(document);
+   assertThat(resources.resolve(caption).reference()).isEqualTo(consumerHandle.reference());
+   read = new String(consumerHandle.getContentAsByteArray()); return "saved";
+  }
+  @SkillMethod(name="callable-consumer", description="Consume document")
+  public String callableConsumer(SkillResources resources, SkillResource document, String caption) throws IOException { return consume(resources, document, caption); }
+  @SkillExecutor(name="matrix-consumer")
+  public String executorConsumer(ai.loomspan.api.extensions.v1.SkillExecutorInvocation call) throws IOException { return consume(call.resources(), call.input().get("document"), (String) call.input().get("caption")); }
+ } record Upload(String key, SkillResource document) {}
  static class Application {
   SkillResources producerService, consumerService;SkillResource retained;InputStream reader;List<String> saved=new ArrayList<>();
   @SkillMethod(description="resource fixture") public Object producer(SkillResources resources) throws IOException {

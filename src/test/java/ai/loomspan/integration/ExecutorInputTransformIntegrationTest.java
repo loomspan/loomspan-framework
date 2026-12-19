@@ -52,6 +52,89 @@ class ExecutorInputTransformIntegrationTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     @TempDir Path directory;
 
+    @Test void directAndOutputOnlyResourceInputsReceiveManagedHandles() throws Exception {
+        String leaf = """
+                name: automatic
+                description: Consume managed host
+                executor: fixture
+                input_schema:
+                  type: object
+                  properties:
+                    document: {type: string, x-loomspan-resource: true}
+                    caption: {type: string}
+                  required: [document, caption]
+                """;
+        Files.writeString(directory.resolve("automatic.yaml"), leaf);
+        Files.writeString(directory.resolve("output-only.yaml"), leaf.replace("name: automatic", "name: output-only") + "output_transform:\n  language: jslt\n  expression: .\n");
+        var opens = new AtomicInteger();
+        var source = new ByteArrayResource("host".getBytes()) {
+            @Override public java.io.InputStream getInputStream() throws java.io.IOException { opens.incrementAndGet(); return super.getInputStream(); }
+        };
+        runner().withBean(FixtureExecutor.class, () -> new FixtureExecutor(call -> {
+            assertThat(opens).hasValue(0);
+            assertThat(call.input().get("document")).isInstanceOf(ai.loomspan.api.SkillResource.class);
+            assertThat(call.input().get("caption")).isEqualTo("ref://literal-caption");
+            assertThat(call.resources().resolve(call.input().get("document")).reference()).startsWith("ref://");
+            return "\"accepted\"";
+        })).run(context -> {
+            assertThat(context).hasNotFailed();
+            for (String name : List.of("automatic", "output-only"))
+                assertThat(context.getBean(SkillTemplate.class).invoke("default", name, Map.of("document", source, "caption", "ref://literal-caption")).text()).isEqualTo("\"accepted\"");
+            assertThat(opens).hasValue(0);
+        });
+    }
+
+    @Test void markedHostPreparationPreservesRenamedReferenceAndCaptionWithoutReads() throws Exception {
+        Files.writeString(directory.resolve("resource.yaml"), """
+                name: resource
+                description: Resource transform
+                executor: fixture
+                input_schema:
+                  type: object
+                  properties:
+                    document: {type: string, x-loomspan-resource: true}
+                    caption: {type: string}
+                  required: [document]
+                """ + transform("{\"renamed\": .document, \"caption\": .document}"));
+        String resourceYaml = Files.readString(directory.resolve("resource.yaml"));
+        Files.writeString(directory.resolve("drop.yaml"), resourceYaml.replace("name: resource", "name: drop").replace("{\"renamed\": .document, \"caption\": .document}", "{}"));
+        Files.writeString(directory.resolve("host-failure.yaml"), resourceYaml.replace("name: resource", "name: host-failure").replace("{\"renamed\": .document, \"caption\": .document}", "error(\"host failure\")"));
+        var opens = new AtomicInteger();
+        var source = new ByteArrayResource("payload".getBytes()) {
+            @Override public java.io.InputStream getInputStream() throws java.io.IOException {
+                opens.incrementAndGet(); return super.getInputStream();
+            }
+        };
+        var calls = new AtomicInteger();
+        runner().withBean(FixtureExecutor.class, () -> new FixtureExecutor(call -> {
+            calls.incrementAndGet();
+            assertThat(opens).hasValue(0);
+            assertThat(call.input().get("renamed")).isInstanceOf(String.class);
+            assertThat(call.input().get("caption")).isEqualTo(call.input().get("renamed"));
+            try {
+                assertThat(call.resources().resolve(call.input().get("renamed")).getContentAsString(java.nio.charset.StandardCharsets.UTF_8)).isEqualTo("payload");
+            } catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
+            assertThat(opens).hasValue(1);
+            return "accepted";
+        })).run(context -> {
+            assertThat(context).hasNotFailed();
+            var template = context.getBean(SkillTemplate.class);
+            var input = Map.<String,Object>of("document", source);
+            assertThat(template.invoke("default", "resource", input).text()).isEqualTo("accepted");
+            assertThat(input.get("document")).isSameAs(source);
+            assertThat(calls).hasValue(1);
+            assertThatThrownBy(() -> template.invoke("default", "resource", Map.of("document", "ref://unknown")))
+                    .hasStackTraceContaining("/document").hasStackTraceContaining("Unknown ref");
+            assertThat(calls).hasValue(1);
+            assertThatThrownBy(() -> template.invoke("default", "drop", Map.of("document", "ref://unknown")))
+                    .hasStackTraceContaining("/document").hasStackTraceContaining("Unknown ref");
+            assertThatThrownBy(() -> template.invoke("default", "host-failure", input)).hasStackTraceContaining("host failure");
+            assertThat(opens).hasValue(1);
+            assertThat(input.get("document")).isSameAs(source);
+            assertThat(calls).hasValue(1);
+        });
+    }
+
     @Test void directAndPlannedChildDeliverTheSameNativeObjectAndRetainBusinessDiagnostics() throws Exception {
         String leaf = """
                 name: evaluation
@@ -180,6 +263,7 @@ class ExecutorInputTransformIntegrationTest {
             provider.enqueue(ExplicitJavaFailureHandlingIntegrationTest.tool("default:write-file", "write", "{}", ""));
             provider.enqueue(ExplicitJavaFailureHandlingIntegrationTest.tool("default:identity", "consume",
                     "{\"file\":\"ref://payload.txt\"}", ""));
+            provider.enqueue(ResponsesFixtures.text("done"));
             provider.start();
             withProvider(runner(), provider).withBean(ExecutorApplicationIntegrationTest.FileWriter.class, () -> writer)
                     .withBean(FixtureExecutor.class, () -> new FixtureExecutor(call -> {
@@ -209,14 +293,12 @@ class ExecutorInputTransformIntegrationTest {
                     assertThat(event.details()).containsEntry("status", "failed");
                 }));
                 {
-                    assertThatThrownBy(() -> template.invoke("default", "parent", Map.of()))
-                            .isInstanceOf(SkillException.class)
-                            .hasStackTraceContaining("Input at /file must be a JSON value; found ai.loomspan.internal.vfs.StoredResource");
+                    assertThat(template.invoke("default", "parent", Map.of()).text()).isEqualTo("done");
                     assertThat(writer.resource).isNotNull();
                 }
-                assertThat(calls).hasValue(0);
+                assertThat(calls).hasValue(1);
             });
-            assertThat(provider.getRequestCount()).isEqualTo(2);
+            assertThat(provider.getRequestCount()).isEqualTo(3);
         }
     }
 

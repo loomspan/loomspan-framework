@@ -12,6 +12,12 @@ final class InputReferenceTraversal
 
     static Object resolve(Object value, JsonNode schema, boolean generic, UnaryOperator<Object> resolver)
     {
+        return prepare(value, schema, generic, (leaf, path) -> resolver.apply(leaf), "");
+    }
+
+    static Object prepare(Object value, JsonNode schema, boolean generic,
+            java.util.function.BiFunction<Object, String, Object> resolver, String path)
+    {
         if (value instanceof Map<?, ?> map)
         {
             var result = new LinkedHashMap<String, Object>();
@@ -24,7 +30,7 @@ final class InputReferenceTraversal
                     child = schema.path("properties").get(name);
                     if (child == null && schema.path("additionalProperties").isObject()) child = schema.get("additionalProperties");
                 }
-                result.put(name, resolve(entry.getValue(), child, generic, resolver));
+                result.put(name, prepare(entry.getValue(), child, generic, resolver, path + "/" + name.replace("~", "~0").replace("/", "~1")));
             }
             return Collections.unmodifiableMap(result);
         }
@@ -32,16 +38,16 @@ final class InputReferenceTraversal
         {
             var result = new ArrayList<Object>(list.size());
             JsonNode items = schema == null ? null : schema.get("items");
-            list.forEach(item -> result.add(resolve(item, items, generic, resolver)));
+            for (int i = 0; i < list.size(); i++) result.add(prepare(list.get(i), items, generic, resolver, path + "/" + i));
             return Collections.unmodifiableList(result);
         }
         if (generic && value != null && value.getClass().isArray())
         {
             var result = new ArrayList<Object>(Array.getLength(value));
-            for (int i = 0; i < Array.getLength(value); i++) result.add(resolve(Array.get(value, i), null, true, resolver));
+            for (int i = 0; i < Array.getLength(value); i++) result.add(prepare(Array.get(value, i), null, true, resolver, path + "/" + i));
             return Collections.unmodifiableList(result);
         }
-        return generic || schema != null && (schema.path("x-loomspan-runtime-ref-capable").asBoolean(false)
-                || schema.path("x-loomspan-attachment").isObject()) ? resolver.apply(value) : value;
+        return generic || schema != null && (schema.path("x-loomspan-resource").asBoolean(false)
+                || schema.path("x-loomspan-attachment").isObject()) ? resolver.apply(value, path) : value;
     }
 }

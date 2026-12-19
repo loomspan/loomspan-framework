@@ -10,6 +10,14 @@ import static org.assertj.core.api.Assertions.*;
 
 class SkillInputValidatorTest
 {
+    @Test void rejectsPlainStringAtResourceLeaf() {
+        var c = contract(root(marked("")), StandardSchemaCompiler.Origin.GENERATED);
+        for (String bad : List.of("ordinary text", " ref://file", "ref://file tail", "ref://", "ref://../file", "ref://a%2Fb", "ref://a%XX", "ref://a//b", "ref://a%FF")) {
+            var result = validator.validate(input(bad), c);
+            assertThat(result.valid()).as(bad).isFalse();
+            assertThat(result.issues()).anyMatch(issue -> issue.path().equals("/value") && issue.rejectedValue().equals(bad));
+        }
+    }
     final SkillInputValidator validator = new SkillInputValidator();
     static final StandardSchemaCompiler compiler = new StandardSchemaCompiler();
     static SkillInputContract contract(String schema) { return contract(schema, StandardSchemaCompiler.Origin.AUTHORED); }
@@ -20,7 +28,7 @@ class SkillInputValidatorTest
     }
     static String root(String leaf) { return "{\"type\":\"object\",\"properties\":{\"value\":"+leaf+"}}"; }
     static Map<String,Object> input(Object value) { var map=new LinkedHashMap<String,Object>();map.put("value",value);return map; }
-    static final String MARK = "\"x-loomspan-runtime-ref-capable\":true";
+    static final String MARK = "\"x-loomspan-resource\":true";
     static String marked(String assertions) { return "{\"type\":\"string\","+MARK+assertions+"}"; }
     static class NoReadResource extends AbstractResource {
         int opens;
@@ -77,7 +85,7 @@ class SkillInputValidatorTest
                 assertThat(values).isEqualTo(before);
             }
         }
-        for(Object value:invalid) for(String leaf:List.of("{}","{\"type\":\"string\"}","{\"type\":\"string\",\"x-loomspan-runtime-ref-capable\":false}"))
+        for(Object value:invalid) for(String leaf:List.of("{}","{\"type\":\"string\"}","{\"type\":\"string\",\"x-loomspan-resource\":false}"))
             assertThat(validator.validate(input(value),contract(root(leaf),StandardSchemaCompiler.Origin.GENERATED)).valid()).isFalse();
         assertThat(resource.opens).isZero();assertThat(stream.reads).isZero();
     }
@@ -107,12 +115,12 @@ class SkillInputValidatorTest
             assertThat(result.valid()).as("%s",result.issues()).isTrue();
             assertThat(result.normalizedInput().get("value")).isSameAs(handle);assertThat(values.get("value")).isSameAs(handle);
         }
-        assertThat(validator.validate(input("short"),c).valid()).isTrue();
+        assertThat(validator.validate(input("short"),c).valid()).isFalse();
         assertThat(validator.validate(input("bad"),c).valid()).isFalse();
         assertThat(validator.validate(input(null),c).valid()).isFalse();
         assertThat(validator.validate(input(4),c).valid()).isFalse();
         assertThat(c.schema().tree()).isEqualTo(canonical);assertThat(c.schema().providerTree()).isEqualTo(provider);
-        assertThat(provider.at("/properties/value").has("x-loomspan-runtime-ref-capable")).isFalse();
+        assertThat(provider.at("/properties/value").has("x-loomspan-resource")).isFalse();
         assertThat(provider.at("/properties/value/type").asText()).isEqualTo("string");
         assertThat(resource.opens).isZero();assertThat(stream.reads).isZero();
     }
@@ -179,7 +187,7 @@ class SkillInputValidatorTest
             assertThat(result.valid()).isFalse();
             assertThat(result.issues()).anySatisfy(issue -> {
                 assertThat(issue.path()).isEqualTo("/value");
-                assertThat(issue.code()).isEqualTo("type");
+                assertThat(issue.code()).isEqualTo("invalid_resource");
                 assertThat(issue.rejectedValue()).isSameAs(container);
             });
             assertThat(c.schema().tree()).isEqualTo(canonical);

@@ -617,6 +617,15 @@ An executor-authored diagnostic with error severity can accompany a successful i
 
 ## Invocation-scoped binary resources
 
+Resource input contracts use boolean `x-loomspan-resource` on string leaves.
+True requires a complete session reference for JSON inputs; false and unmarked
+explicit fields keep literal text. Direct Java binary values retain typed binding.
+Executor input JSLT receives verified reference strings and registered marked host
+references without content reads, then delivers its object unchanged. Resolve a
+selected transformed value with `invocation.resources().resolve(value)`.
+See [executor resource preparation](agent-skills/loomspan-docs/references/skill-authoring/executor-skills.md#resource-input-preparation)
+for the complete receiving schema and transform example.
+
 Executor methods obtain `SkillResources` from `invocation.resources()`.
 Create content with `create(path, contentType, input)` or
 `create(path, contentType, output -> { output.write(bytes); })`.

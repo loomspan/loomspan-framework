@@ -22,8 +22,8 @@ class SkillInputContractResolverTest {
         var schema=resolver.fromJsonSchema("""
                 {"type":"object","properties":{
                   "value":{"description":" exact "},
-                  "x-loomspan-runtime-ref-capable":{"type":"string"},
-                  "handle":{"type":["string","null"],"description":"reference","minLength":4,"x-loomspan-runtime-ref-capable":true},
+                  "x-loomspan-resource":{"type":"string"},
+                  "handle":{"type":["string","null"],"description":"reference","minLength":4,"x-loomspan-resource":true},
                   "map":{"type":"object","additionalProperties":{}},
                   "items":{"type":"array","minItems":1,"items":{"type":"number","minimum":0.12345678901234567890123456789,"enum":[null,1,true]}}
                 },"required":["value"],"additionalProperties":false}
@@ -31,8 +31,8 @@ class SkillInputContractResolverTest {
         var before=schema.tree();var contract=new SkillInputContract(SkillInputContract.SkillInputContractKind.JAVA_REFLECTED,schema);
         var provider=LoomspanJacksonCodecs.defaults().schemaTree().readTree(resolver.toJsonSchema(contract));
         assertThat(schema.tree()).isEqualTo(before);assertThat(provider).isEqualTo(schema.providerTree());
-        assertThat(provider.at("/properties/handle").has("x-loomspan-runtime-ref-capable")).isFalse();
-        assertThat(provider.at("/properties/x-loomspan-runtime-ref-capable/type").asText()).isEqualTo("string");
+        assertThat(provider.at("/properties/handle").has("x-loomspan-resource")).isFalse();
+        assertThat(provider.at("/properties/x-loomspan-resource/type").asText()).isEqualTo("string");
         assertThat(provider.at("/properties/handle/description").asText()).isEqualTo("reference");
         assertThat(provider.at("/properties/value").has("type")).isFalse();
     }

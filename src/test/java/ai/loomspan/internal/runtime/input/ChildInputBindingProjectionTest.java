@@ -6,6 +6,14 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.*;
 
 class ChildInputBindingProjectionTest {
+    @Test void boundResourceAndAttachmentLeavesRetainModelDispatch() {
+        for (String annotation : List.of("\"x-loomspan-resource\":true", "\"x-loomspan-attachment\":{\"media_type\":\"file\",\"allowed_content_types\":[\"text/plain\"]}")) {
+            var contract = resolver.resolveFromToolSchema("{\"type\":\"object\",\"properties\":{\"document\":{\"type\":\"string\"," + annotation + "}},\"required\":[\"document\"],\"additionalProperties\":false}");
+            assertThat(new ChildInputBindingProjection(contract, List.of(input("/document"))).dispatchEligibility().eligible()).isFalse();
+        }
+        var contract = resolver.resolveFromToolSchema("{\"type\":\"object\",\"properties\":{\"document\":{\"type\":\"string\",\"x-loomspan-resource\":false}},\"required\":[\"document\"],\"additionalProperties\":false}");
+        assertThat(new ChildInputBindingProjection(contract, List.of(input("/document"))).dispatchEligibility().eligible()).isTrue();
+    }
     @Test void directDispatchRequiresEntireClosedEffectiveContract() {
         var schema = resolver.resolveFromToolSchema("""
                 {"type":"object","properties":{"value":{"type":"string"},"optional":{"type":"string"}},"required":["value"],"additionalProperties":false}

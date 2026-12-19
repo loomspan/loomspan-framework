@@ -30,4 +30,16 @@ public class DefaultRefResolver implements RefResolver
         }
         return virtualFileSystem.resolve(session, text);
     }
+    @Override public Object prepareExecutorValue(Object value, LoomspanSession session, String path, boolean transformed) {
+        try {
+            Object prepared;
+            if (value instanceof ai.loomspan.api.SkillResource) prepared = resources(session).resolve(value);
+            else if (value instanceof org.springframework.core.io.Resource source) prepared = virtualFileSystem.register(session, source, path);
+            else prepared = resolveArgument(value, session);
+            if (transformed && value instanceof String) return value;
+            return transformed && prepared instanceof ai.loomspan.api.SkillResource resource ? resource.reference() : prepared;
+        } catch (java.io.IOException | RuntimeException ex) {
+            throw new IllegalArgumentException("Resource input at " + path + ": " + ex.getMessage(), ex);
+        }
+    }
 }

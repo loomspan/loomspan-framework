@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.*;
 
 /** Real selection traversal; DefaultRefResolver's session/VFS integration is separately retained. */
 class InputReferenceTraversalTest {
-    static final String MARK="{\"type\":\"string\",\"x-loomspan-runtime-ref-capable\":true}";
+    static final String MARK="{\"type\":\"string\",\"x-loomspan-resource\":true}";
     static Object resolve(Object value,String schema,boolean generic,java.util.function.UnaryOperator<Object> resolver) {
         return InputReferenceTraversal.resolve(value,new StandardSchemaCompiler().compile(schema,StandardSchemaCompiler.Role.INPUT,StandardSchemaCompiler.Origin.GENERATED).tree(),generic,resolver);
     }
@@ -37,7 +37,7 @@ class InputReferenceTraversalTest {
         assertThatThrownBy(()->resolve(Map.of("file","ref://denied"),"{\"type\":\"object\",\"properties\":{\"file\":"+MARK+"}}",false,value->{throw new SecurityException("not authorized");})).isInstanceOf(SecurityException.class).hasMessage("not authorized");
     }
     @Test void attachmentMetadataRemainsASeparateReferenceSelection() {
-        String schema="{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"x-loomspan-attachment\":{\"media_type\":\"file\",\"allowed_content_types\":[\"text/plain\"]}},\"falseMarker\":{\"type\":\"string\",\"x-loomspan-runtime-ref-capable\":false}}}";
+        String schema="{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"x-loomspan-attachment\":{\"media_type\":\"file\",\"allowed_content_types\":[\"text/plain\"]}},\"falseMarker\":{\"type\":\"string\",\"x-loomspan-resource\":false}}}";
         var result=(Map<?,?>)resolve(Map.of("file","ref://file","falseMarker","ref://literal"),schema,false,value->"resolved:"+value);
         assertThat(result.get("file")).isEqualTo("resolved:ref://file");assertThat(result.get("falseMarker")).isEqualTo("ref://literal");
     }

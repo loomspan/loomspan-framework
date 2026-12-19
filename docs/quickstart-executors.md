@@ -209,3 +209,12 @@ executor namespaces and complete replacement, read
 and [publication and resource ownership](../agent-skills/loomspan-docs/references/java-api/skill-reload.md).
 For return values, failures, Spring advice, caller security and Resource leaves,
 read [Java declarations](../agent-skills/loomspan-docs/references/java-api/java-skills.md).
+
+Resource input contracts use boolean `x-loomspan-resource` on string leaves.
+True requires a complete session reference for JSON inputs; false and unmarked
+explicit fields keep literal text. Direct Java binary values retain typed binding.
+Executor input JSLT receives verified reference strings and registered marked host
+references without content reads, then delivers its object unchanged. Resolve a
+selected transformed value with `invocation.resources().resolve(value)`.
+See [executor resource preparation](../agent-skills/loomspan-docs/references/skill-authoring/executor-skills.md#resource-input-preparation)
+for the complete receiving schema and transform example.

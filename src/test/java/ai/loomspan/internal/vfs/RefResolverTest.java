@@ -19,6 +19,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RefResolverTest {
+    @Test void unavailableMarkedCallableReferenceReportsEscapedNestedPath() {
+        var failure = new IllegalArgumentException("Unknown ref");
+        var resolver = new DefaultRefResolver((LookupOnlyFileSystem) (session, ref) -> { throw failure; });
+        var session = ai.loomspan.internal.core.TestLoomspanSessions.create("missing", "default:entry", 2);
+        var schema = new ai.loomspan.internal.schema.StandardSchemaCompiler().compile("""
+                {"type":"object","properties":{"a/b":{"type":"array","items":{"type":"string","x-loomspan-resource":true}}}}
+                """, ai.loomspan.internal.schema.StandardSchemaCompiler.Role.INPUT,
+                ai.loomspan.internal.schema.StandardSchemaCompiler.Origin.GENERATED);
+        var contract = new SkillInputContract(SkillInputContract.SkillInputContractKind.JAVA_REFLECTED, schema);
+        assertThatThrownBy(() -> resolver.resolveArguments(Map.of("a/b", List.of("ref://missing")), session, contract))
+                .hasMessageContaining("/a~1b/0").hasCause(failure);
+    }
+    @Test void genericExecutorPreparationKeepsDirectHostValuesWithoutRegistration() {
+        var source = new ByteArrayResource(new byte[]{1});
+        var resolver = new DefaultRefResolver((LookupOnlyFileSystem) (session, ref) -> source);
+        var session = ai.loomspan.internal.core.TestLoomspanSessions.create("generic-host", "default:entry", 2);
+        for (boolean transformed : List.of(false, true))
+            assertThat(resolver.prepareExecutorInput(Map.of("host", source), session, SkillInputContract.genericObject(), transformed).get("host")).isSameAs(source);
+    }
     @FunctionalInterface
     private interface LookupOnlyFileSystem extends VirtualFileSystem {
         @Override default StoredResource register(LoomspanSession session, org.springframework.core.io.Resource source, String fieldPath) { throw new UnsupportedOperationException(); }
@@ -177,7 +196,7 @@ class RefResolverTest {
                     },
                     "payload": {
                       "type": "string",
-                      "x-loomspan-runtime-ref-capable": true
+                      "x-loomspan-resource": true
                     }
                   },
                   "additionalProperties": false

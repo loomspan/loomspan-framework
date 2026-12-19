@@ -397,3 +397,12 @@ through maps, lists and arrays. Explicit schemas retain declared selection rules
 Evidence: `JavaResourceBindingTest`, `CallableResourceIntegrationTest`,
 `InvocationSkillResourcesTest`, `ExecutorResourceIntegrationTest`,
 `SharedJavaDiscoveryInvocationTest` and `LoomspanPublicSurfaceArchitectureTest`.
+
+Resource input contracts use boolean `x-loomspan-resource` on string leaves.
+True requires a complete session reference for JSON inputs; false and unmarked
+explicit fields keep literal text. Direct Java binary values retain typed binding.
+Executor input JSLT receives verified reference strings and registered marked host
+references without content reads, then delivers its object unchanged. Resolve a
+selected transformed value with `invocation.resources().resolve(value)`.
+See [executor resource preparation](../skill-authoring/executor-skills.md#resource-input-preparation)
+for the complete receiving schema and transform example.

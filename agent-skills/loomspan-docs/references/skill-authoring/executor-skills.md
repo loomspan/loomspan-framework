@@ -64,8 +64,10 @@ With an application registration for `infrastructure:sql`, caller input
 `{"value":"case-17"}` delivers `{"answer":"case-17"}` in Java's `invocation.input()`.
 The leaf's ordinary `input_schema` defines caller and planner input. Parent
 bindings target that schema. On every direct or child execution, the leaf
-validates the assembled business input and resolves references before evaluating
-JSLT once. JSLT `.` sees that business input object. The expression result is the
+validates the assembled business input and prepares marked resources before evaluating
+JSLT once. Verified references and generic reference strings remain strings;
+marked host Resources become registered reference strings. JSLT `.` sees that
+detached business input object. The expression result is the
 complete Java input object. All three configuration maps remain available in their
 own [v1 invocation accessors](../java-api/java-skills.md#reference-only-executor-declaration).
 
@@ -73,8 +75,7 @@ Use objects with string keys, arrays, strings, booleans, nulls, and finite
 numbers. JSLT object construction preserves explicit null members, empty
 objects and arrays, exact keys, and literal strings such as
 `${/input/notResolved}` when quoted in the expression. An empty result object
-succeeds. Input containing a runtime handle such as a resolved Resource, an
-InputStream, or a byte array fails JSON admission. Evaluation errors and results
+succeeds. Marked Resources register without reading before JSON admission. Remaining runtime handles, InputStreams and byte arrays fail JSON admission. Evaluation errors and results
 whose root is a scalar, array or null fail before executor entry. After
 evaluation, Loomspan checks the mission lifecycle before starting the Java
 handler. Omitting `input_transform` delivers the ordinary reference-resolved input, including
@@ -383,3 +384,36 @@ lists and arrays. Explicit input schemas retain their declared selection rules.
 
 Evidence: `InvocationSkillResourcesTest`, `ExecutorResourceIntegrationTest`,
 `SharedJavaDiscoveryInvocationTest` and `LoomspanPublicSurfaceArchitectureTest`.
+
+## Resource input preparation
+
+Declare resource intent at the receiving input leaf:
+
+```yaml
+input_schema:
+  type: object
+  properties:
+    document: {type: string, x-loomspan-resource: true}
+    caption: {type: string}
+  required: [document]
+input_transform:
+  language: jslt
+  expression: '{"renamedDocument": .document, "caption": .caption}'
+```
+
+Before input JSLT, Loomspan validates the assembled business input and checks every
+marked reference against the active session, including fields the expression drops.
+Repeatable marked host Resources register without content reads and become UUID
+references in a detached input. Existing reference strings retain their exact text.
+Generic reference strings also remain strings before JSLT. Remaining live handles,
+streams and byte arrays reject with their input path.
+
+JSLT evaluates once. Its object reaches the executor unchanged; renamed fields are
+not rebound with the original schema. Use
+`invocation.resources().resolve(invocation.input().get("renamedDocument"))` to read
+the document explicitly. Identical caption text stays ordinary text.
+Without input JSLT, selected references and repeatable marked hosts become managed
+handles automatically. An output-only transform preserves that behavior.
+
+Evidence: `ExecutorInputTransformIntegrationTest`, `ExecutorResourceIntegrationTest`,
+`SkillInputValidatorTest` and `InputReferenceTraversalTest`.

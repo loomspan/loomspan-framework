@@ -14,7 +14,24 @@ public interface RefResolver
     default Map<String, Object> resolveArguments(Map<String, Object> arguments, LoomspanSession session,
             SkillInputContract contract)
     {
-        return (Map<String, Object>) InputReferenceTraversal.resolve(arguments == null ? Map.of() : arguments,
-                contract.schema().tree(), contract.isGeneric(), value -> resolveArgument(value, session));
+        return (Map<String, Object>) InputReferenceTraversal.prepare(arguments == null ? Map.of() : arguments,
+                contract.schema().tree(), contract.isGeneric(), (value, path) -> {
+                    try { return resolveArgument(value, session); }
+                    catch (RuntimeException ex) {
+                        throw new IllegalArgumentException("Resource input at " + path + ": " + ex.getMessage(), ex);
+                    }
+                }, "");
+    }
+    @SuppressWarnings("unchecked")
+    default Map<String, Object> prepareExecutorInput(Map<String, Object> arguments, LoomspanSession session,
+            SkillInputContract contract, boolean transformed) {
+        if (contract.isGeneric() && !transformed) return resolveArguments(arguments, session, contract);
+        return (Map<String, Object>) InputReferenceTraversal.prepare(arguments == null ? Map.of() : arguments,
+                contract.schema().tree(), !transformed && contract.isGeneric(),
+                (value, path) -> prepareExecutorValue(value, session, path, transformed), "");
+    }
+
+    default Object prepareExecutorValue(Object value, LoomspanSession session, String path, boolean transformed) {
+        return transformed ? value : resolveArgument(value, session);
     }
 }

@@ -739,7 +739,7 @@ class SkillMethodBeanPostProcessorTest {
         return objectMapper.readTree(metadata.tool().inputSchema())
                 .path("properties")
                 .path("payload")
-                .path("x-loomspan-runtime-ref-capable")
+                .path("x-loomspan-resource")
                 .asBoolean(false);
     }
 
@@ -752,7 +752,7 @@ class SkillMethodBeanPostProcessorTest {
                 .path("properties")
                 .path("attachments")
                 .path("items")
-                .path("x-loomspan-runtime-ref-capable")
+                .path("x-loomspan-resource")
                 .asBoolean(false);
     }
 

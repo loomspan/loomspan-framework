@@ -70,8 +70,8 @@ This topic covers reflected Java contracts; [standard schemas](standard-schemas.
   annotations preserve ordinary nested binding.
 - Interface contract parameter names, descriptions and requiredness are selected
   by parameter position, even when implementation names overlap or are swapped.
-- Resource, InputStream and byte[] leaves retain internal
-  `x-loomspan-runtime-ref-capable` metadata at direct, property, item and map-value
+- SkillResource, Resource, InputStream and byte[] leaves carry
+  `x-loomspan-resource` metadata at direct, property, item and map-value
   locations. A nonblank `SkillParam.description` is retained exactly; absent or
   blank text uses the existing reference guidance. Provider schema copies remove
   the marker at actual schema nodes while preserving data properties with the
@@ -208,3 +208,12 @@ Application property names and ordinary conversions apply without serializing li
 handles. See [Java resource binding](../java-api/java-skills.md#invocation-scoped-binary-resources)
 for examples, repeatable host alternatives and invocation lifetime. Evidence:
 JavaResourceBindingTest and CallableResourceIntegrationTest.
+
+Resource input contracts use boolean `x-loomspan-resource` on string leaves.
+True requires a complete session reference for JSON inputs; false and unmarked
+explicit fields keep literal text. Direct Java binary values retain typed binding.
+Executor input JSLT receives verified reference strings and registered marked host
+references without content reads, then delivers its object unchanged. Resolve a
+selected transformed value with `invocation.resources().resolve(value)`.
+See [executor resource preparation](executor-skills.md#resource-input-preparation)
+for the complete receiving schema and transform example.

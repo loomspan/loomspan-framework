@@ -41,7 +41,7 @@ public final class ChildInputBindingProjection {
     }
     private static boolean supportedTree(JsonNode node) {
         if (node.isBoolean()) return !node.booleanValue();
-        if (!node.has("type") || node.has("x-loomspan-attachment") || node.path("x-loomspan-runtime-ref-capable").asBoolean(false)) return false;
+        if (!node.has("type") || node.has("x-loomspan-attachment") || node.path("x-loomspan-resource").asBoolean(false)) return false;
         for (var child : node.path("properties")) if (!supportedTree(child)) return false;
         return (!node.has("items") || supportedTree(node.get("items")))
                 && (!node.path("additionalProperties").isObject() || supportedTree(node.get("additionalProperties")));

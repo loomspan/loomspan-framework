@@ -8,6 +8,26 @@ import static org.junit.jupiter.api.Assertions.*;
 import static ai.loomspan.internal.schema.StandardSchemaCompiler.*;
 
 class StandardSchemaCompilerTest {
+    @Test void acceptsAuthoredResourceStringLeaves() {
+        var schema = compile("""
+            {"type":"object","required":["x"],"properties":{"x":{"type":["string","null"],"x-loomspan-resource":true}}}
+            """, Role.INPUT);
+        check(schema, "{\"x\":null}", true);
+        check(schema, "{}", false);
+    }
+    @Test void resourceMetadataIsBooleanAndInputStringOnly() {
+        for (Origin origin : Origin.values()) {
+            for (String flag : List.of("true", "false"))
+                assertNotNull(COMPILER.compile(root("{\"type\":[\"null\",\"string\"],\"x-loomspan-resource\":" + flag + "}"), Role.INPUT, origin));
+            for (Role role : List.of(Role.OUTPUT, Role.PLANNING))
+                assertThrows(DeclarationException.class, () -> COMPILER.compile(root("{\"type\":\"string\",\"x-loomspan-resource\":false}"), role, origin));
+            for (String flag : List.of("null", "1", "\"true\"", "{}", "[]"))
+                assertEquals("/properties/x/x-loomspan-resource", assertThrows(DeclarationException.class, () -> COMPILER.compile(root("{\"type\":\"string\",\"x-loomspan-resource\":" + flag + "}"), Role.INPUT, origin)).path());
+            for (String type : List.of("object", "integer", "number", "boolean"))
+                assertThrows(DeclarationException.class, () -> COMPILER.compile(root("{\"type\":\"" + type + "\",\"x-loomspan-resource\":true}"), Role.INPUT, origin));
+            assertThrows(DeclarationException.class, () -> COMPILER.compile(root("{\"type\":\"string\",\"x-loomspan-runtime-ref-capable\":true}"), Role.INPUT, origin));
+        }
+    }
     @Test void rejectsMalformedMimeAmongValidDeclaredTypes() {
         for (String mime : List.of("not-a-mime", "image/", "/jpeg")) {
             var error = assertThrows(DeclarationException.class, () -> compile(root("{\"type\":\"string\",\"x-loomspan-attachment\":{\"media_type\":\"image\",\"allowed_content_types\":[\"image/jpeg\",\"" + mime + "\"]}}"), Role.INPUT));
@@ -70,12 +90,12 @@ class StandardSchemaCompilerTest {
     @Test void unsupportedDeclarationsFailAtSchemaLocations() {
         for(Role role:Role.values()) {
             for(String bad:List.of("{}","true","{\"type\":\"array\"}","{\"type\":[\"object\",\"null\"]}","{\"type\":\"OBJECT\"}")) assertThrows(DeclarationException.class,()->compile(bad,role),bad);
-            for(String keyword:List.of("nullable","evidence","default","pattern","$ref","$defs","$anchor","allOf","anyOf","oneOf","if","then","prefixItems","multipleOf","x-arbitrary","input_attachments","media_type")) {
+            for(String keyword:List.of("x-loomspan-runtime-ref-capable","nullable","evidence","default","pattern","$ref","$defs","$anchor","allOf","anyOf","oneOf","if","then","prefixItems","multipleOf","x-arbitrary","input_attachments","media_type")) {
                 var error=assertThrows(DeclarationException.class,()->compile(root("{\"type\":\"string\",\""+keyword+"\":true}"),role));
                 assertEquals("/properties/x/"+keyword,error.path());
             }
             for(String bad:List.of("{\"type\":[\"string\",\"integer\"]}","{\"type\":\"null\"}","{\"type\":\"attachment\"}","{\"type\":\"array\",\"items\":[{}]}","{\"type\":\"string\",\"enum\":[{}]}")) assertThrows(DeclarationException.class,()->compile(root(bad),role));
-            for(String keyword:List.of("default","$ref","nullable","evidence","x-loomspan-evidence","x-loomspan-attachment","x-loomspan-runtime-ref-capable")) check(compile("{\"type\":\"object\",\"properties\":{\""+keyword+"\":{\"type\":\"string\"}}}",role),"{\""+keyword+"\":\"data\"}",true);
+            for(String keyword:List.of("default","$ref","nullable","evidence","x-loomspan-evidence","x-loomspan-attachment","x-loomspan-resource")) check(compile("{\"type\":\"object\",\"properties\":{\""+keyword+"\":{\"type\":\"string\"}}}",role),"{\""+keyword+"\":\"data\"}",true);
         }
         assertEquals("/properties/a~1b~0c/default",assertThrows(DeclarationException.class,()->compile("{\"type\":\"object\",\"properties\":{\"a/b~c\":{\"type\":\"string\",\"default\":1}}}",Role.INPUT)).path());
     }

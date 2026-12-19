@@ -329,6 +329,7 @@ class LoomspanPublicSurfaceArchitectureTest
             Map.entry("ai.loomspan.internal.skillapi.DefaultSkillTemplate", "Public only so LoomspanAutoConfiguration can construct the application facade implementation."),
             Map.entry("ai.loomspan.internal.skillapi.DefaultSkillInvocationHandoff", "Public only so LoomspanAutoConfiguration can construct the application handoff facade implementation."),
             Map.entry("ai.loomspan.internal.vfs.DefaultRefResolver", "Public only for Java collaboration between distinct internal subsystem packages."),
+            Map.entry("ai.loomspan.internal.vfs.VfsRef", "Public only for shared strict reference syntax validation across internal admission and storage packages."),
             Map.entry("ai.loomspan.internal.vfs.RefResolver", "Public only for Java collaboration between distinct internal subsystem packages."),
             Map.entry("ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem", "Public only for Java collaboration between distinct internal subsystem packages."),
             Map.entry("ai.loomspan.internal.vfs.StoredResource", "Public only for Java collaboration between distinct internal subsystem packages."),

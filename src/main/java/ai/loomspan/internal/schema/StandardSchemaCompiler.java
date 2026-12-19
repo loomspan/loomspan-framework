@@ -15,7 +15,7 @@ public final class StandardSchemaCompiler {
     public enum Role { INPUT, OUTPUT, PLANNING }
     public enum Origin { AUTHORED, GENERATED }
     public static final String DIALECT = "https://json-schema.org/draft/2020-12/schema";
-    static final Set<String> ANNOTATIONS = Set.of("x-loomspan-attachment", "x-loomspan-evidence", "x-loomspan-runtime-ref-capable");
+    static final Set<String> ANNOTATIONS = Set.of("x-loomspan-attachment", "x-loomspan-evidence", "x-loomspan-resource");
     public static final Set<String> FORMATS = Set.of("date", "date-time", "duration", "email", "hostname", "idn-email", "idn-hostname", "ipv4", "ipv6", "iri", "iri-reference", "json-pointer", "regex", "relative-json-pointer", "time", "uri", "uri-reference", "uri-template", "uuid");
     private static final Set<String> TYPES = Set.of("object", "array", "string", "number", "integer", "boolean");
     private static final Set<String> KEYWORDS = Set.of("$schema", "type", "properties", "required", "additionalProperties", "items", "enum", "description", "format", "minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems");
@@ -75,7 +75,7 @@ public final class StandardSchemaCompiler {
         if (node.has("format") && (!node.get("format").isString() || !FORMATS.contains(node.get("format").textValue()))) throw failure(path + "/format", "unsupported format");
         if (node.has("enum") && node.get("enum").isArray()) for (var value : node.get("enum")) if (value.isContainer()) throw failure(path + "/enum", "enum values must be JSON scalars");
         if (node.has("x-loomspan-attachment")) attachment(node.get("x-loomspan-attachment"), role, ordinary, path + "/x-loomspan-attachment");
-        if (node.has("x-loomspan-runtime-ref-capable") && (origin != Origin.GENERATED || role != Role.INPUT || !"string".equals(ordinary) || !node.get("x-loomspan-runtime-ref-capable").isBoolean())) throw failure(path + "/x-loomspan-runtime-ref-capable", "requires a generated input string leaf and boolean metadata");
+        if (node.has("x-loomspan-resource") && (role != Role.INPUT || !"string".equals(ordinary) || !node.get("x-loomspan-resource").isBoolean())) throw failure(path + "/x-loomspan-resource", "requires an input string leaf and boolean metadata");
         if (node.has("x-loomspan-evidence")) {
             var evidence = node.get("x-loomspan-evidence");
             if (role != Role.OUTPUT || !immediate || !evidence.isString() || evidence.textValue().isBlank()) throw failure(path + "/x-loomspan-evidence", "requires a nonblank string on an immediate root output property");

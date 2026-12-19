@@ -86,10 +86,10 @@ public final class LoomspanMethodInputSchemaGenerator
         {
             schema.put("type", "string");
             schema.put("description", raw == byte[].class
-                    ? "Provide a ref:// URI for binary content or an inline string value when appropriate."
+                    ? "Provide a ref:// URI for binary content."
                     : Resource.class.isAssignableFrom(raw) ? "Provide a ref:// URI for the resource content."
                     : "Provide a ref:// URI for the stream content.");
-            schema.put("x-loomspan-runtime-ref-capable", true);
+            schema.put("x-loomspan-resource", true);
         }
         else if (type.isArrayType() || type.isCollectionLikeType())
         {

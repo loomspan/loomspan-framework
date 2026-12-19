@@ -56,8 +56,17 @@ public class SkillInputValidator
         private Object visit(Object value, JsonNode schema, String path)
         {
             boolean attachment = schema != null && schema.path("x-loomspan-attachment").isObject();
-            boolean marked = schema != null && schema.path("x-loomspan-runtime-ref-capable").isBoolean()
-                    && schema.path("x-loomspan-runtime-ref-capable").booleanValue() && !attachment;
+            boolean marked = schema != null && schema.path("x-loomspan-resource").isBoolean()
+                    && schema.path("x-loomspan-resource").booleanValue() && !attachment;
+            if (marked && value != null && !runtimeValue(value)) {
+                try {
+                    if (!(value instanceof String text)) throw new IllegalArgumentException("Expected a complete ref:// string");
+                    ai.loomspan.internal.vfs.VfsRef.parse(text);
+                } catch (IllegalArgumentException ex) {
+                    issues.add(new SkillInputValidationIssue(path, "invalid_resource", ex.getMessage(), value));
+                    return null;
+                }
+            }
             if ((marked && runtimeValue(value)) || (attachment && value instanceof Resource))
             {
                 adapted = true;
@@ -162,7 +171,7 @@ public class SkillInputValidator
     private static void weakenRuntimeLeaves(JsonNode schema)
     {
         if (!(schema instanceof ObjectNode object)) return;
-        if (schema.path("x-loomspan-runtime-ref-capable").asBoolean(false)
+        if (schema.path("x-loomspan-resource").asBoolean(false)
                 || schema.path("x-loomspan-attachment").isObject())
         {
             object.removeAll();

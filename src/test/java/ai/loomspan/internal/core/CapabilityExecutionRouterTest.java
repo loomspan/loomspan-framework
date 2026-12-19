@@ -304,8 +304,8 @@ class CapabilityExecutionRouterTest {
                           "properties": {
                             "payload": {
                               "type": "string",
-                              "description": "Provide a ref:// URI for binary content or an inline string value when appropriate.",
-                              "x-loomspan-runtime-ref-capable": true
+                              "description": "Provide a ref:// URI for binary content.",
+                              "x-loomspan-resource": true
                             }
                           },
                           "required": ["payload"],
@@ -318,8 +318,8 @@ class CapabilityExecutionRouterTest {
                           "properties": {
                             "payload": {
                               "type": "string",
-                              "description": "Provide a ref:// URI for binary content or an inline string value when appropriate.",
-                              "x-loomspan-runtime-ref-capable": true
+                              "description": "Provide a ref:// URI for binary content.",
+                              "x-loomspan-resource": true
                             }
                           },
                           "required": ["payload"],
@@ -389,7 +389,7 @@ class CapabilityExecutionRouterTest {
                 .getBeanProvider(ExecutionCoordinator.class),new DefaultAccessGuard());
         var contract=new SkillInputContractResolver().resolveJavaCapability("""
                 {"type":"object","required":["value","count"],"additionalProperties":false,"properties":{
-                  "value":{"type":"array","minItems":1,"maxItems":2,"items":{"type":"string","minLength":12,"x-loomspan-runtime-ref-capable":true}},
+                  "value":{"type":"array","minItems":1,"maxItems":2,"items":{"type":"string","minLength":12,"x-loomspan-resource":true}},
                   "count":{"type":"integer"}}}
                 """);
         var effects=new java.util.concurrent.atomic.AtomicInteger();

@@ -97,7 +97,7 @@ class InputIngressBindingTest {
         }
         var resource=new FailsReading();var result=validator.validate(Map.of("value",resource),c.inputContract());
         assertThat(result.valid()).isTrue();assertThat(resource.closed).isFalse();
-        assertThatThrownBy(()->c.invoker().invoke(result.normalizedInput())).isInstanceOf(IllegalStateException.class).hasMessageContaining("Failed to read binary payload");
+        assertThatThrownBy(()->c.invoker().invoke(result.normalizedInput())).isInstanceOf(IllegalStateException.class).hasMessageContaining("value: cannot bind resource").hasRootCauseMessage("binding read failure");
         assertThat(resource.closed).isTrue();assertThat(bean.calls).isZero();
     }
 }
