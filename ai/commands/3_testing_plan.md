@@ -67,6 +67,8 @@ If the work is a pure refactor with no behavior change, explicitly say so and fo
 
 ### Step 4: Specify Tests to Add/Update
 
+Name tests and fixtures for the current behavior they verify.
+
 For each proposed test, specify:
 - **Name**
 - **Type**: unit / integration / e2e

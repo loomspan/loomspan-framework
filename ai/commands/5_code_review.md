@@ -158,6 +158,7 @@ Perform this step **before** plan-conformance validation. Select all applicable 
 
 1. Map each changed behavior and primary risk to existing or new tests.
 2. Review test quality:
+   - Flag PR-specific tests and historical captures, even when skipped or written to ignored paths.
    - Does the test fail without the implementation?
    - Does it assert externally meaningful behavior rather than implementation details?
    - Does it cover negative and compatibility paths?

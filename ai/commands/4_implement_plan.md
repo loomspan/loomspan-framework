@@ -101,6 +101,8 @@ If implementation reveals Java-to-Go boundary work beyond the coordination scope
 
 ## Verification Approach
 
+Check changed tests and their outputs, including ignored files, for PR-specific artifacts. Remove one-off probes and captures.
+
 After implementing a phase:
 - Run the success criteria checks (usually `mvn test` covers everything)
 - Attribute failures before fixing them. Fix ticket-caused failures; preserve

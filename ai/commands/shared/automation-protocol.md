@@ -73,6 +73,13 @@ orchestrator's updated invocation. A profile never waives scope, correctness,
 security, compatibility analysis, documentation, required verification, or an
 explicitly required review.
 
+## Tests and diagnostic artifacts
+
+In every mode, test current behavior. Keep PR and ticket IDs out of tests,
+fixtures, switches and output paths. Turn past failures into self-contained
+regressions. Do not retain historical replay harnesses or one-off diagnostic
+dumps. Maintained contract fixtures and tests of current diagnostics are valid.
+
 ## Pipeline-Mode Judgment
 
 In pipeline mode there is no developer inside the step's context. Use repository evidence and prior artifacts to make ordinary technical decisions autonomously. The mandatory profile-reassessment rule above is an exception to the ordinary technical-escalation threshold below.
