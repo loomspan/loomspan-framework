@@ -205,6 +205,18 @@ an internal runtime operation; there is no supported application-facing resource
 creation API. `VfsRefTest`, `SessionResourceStorageTest`, `VirtualFileSystemTest`
 and `DefaultMissionInputMaterializerTest` cover identity and local resolution.
 
+Internal host registration assigns ref://<UUID> without reading bytes or creating
+storage. It retains the supplied filename, including null, and infers MIME only
+from that filename with an octet-stream fallback. The host MUST keep bytes stable
+and available and supply independent streams starting at byte zero. Registration
+provides a read-only view, without a snapshot guarantee. Length is counted on
+request through tracked readers; only a complete successful SHA-256 is cached
+across invocation views. Failed metadata reads close their readers and can be
+retried by an authorized consumer. Cleanup closes Framework readers and removes
+registrations without deleting the host original. SessionHostResourceTest covers
+these internal semantics. There is no supported public registration or managed
+resource input API; ordinary direct Resource binding retains its existing behavior.
+
 ## Attachment materialization and recorded descriptors
 
 Framework-created files also obey operator [resource storage budgets](execution-limits.md#resource-storage-budgets), independently of attachment size limits. These budgets cover active writes and completed storage; reads do not charge again.

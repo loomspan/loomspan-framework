@@ -298,7 +298,7 @@ Operators can bound Framework-created resource storage with `loomspan.resources.
 The directory defaults to the JVM temporary directory under `loomspan-vfs`; each
 omitted or zero limit is independently unlimited. Byte limits accept Spring DataSize
 units. Storage is reserved before writes, including concurrent producers, and empty
-files consume slots. See [resource storage budgets](agent-skills/loomspan-docs/references/skill-authoring/execution-limits.md#resource-storage-budgets)
+files consume slots. Internal noncopying host registrations consume no storage bytes or slots; explicit copies incur normal charges. See [resource storage budgets](agent-skills/loomspan-docs/references/skill-authoring/execution-limits.md#resource-storage-budgets)
 for host YAML defaults, finite examples, cleanup accounting and attachment independence.
 Resource handles and readers expire with their invocation or cancellation; published
 content remains available to other invocations in the same session. Session completion

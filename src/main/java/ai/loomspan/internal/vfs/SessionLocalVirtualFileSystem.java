@@ -56,7 +56,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
                 try {
                     session.resourceLifetime().commit(() -> { synchronized (store) { store.pending++; } return null; });
                     admitted = true;
-                    verify(store, store.directory.resolve(ref.relativePath()));
+                    if (!resource.host()) verify(store, store.directory.resolve(ref.relativePath()));
                     invocation.requireActive();
                 }
                 catch (IOException ex) { throw new UncheckedIOException("Unavailable ref '" + ref.raw() + "'", ex); }
@@ -67,6 +67,40 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         throw new IllegalArgumentException("Unknown ref '" + ref.raw() + "' for session '" + session.getSessionId() + "'");
     }
 
+    UUID nextIdentity() { return UUID.randomUUID(); }
+    @Override public StoredResource register(LoomspanSession session, Resource source, String fieldPath) throws IOException {
+        Objects.requireNonNull(session); Objects.requireNonNull(source);
+        ResourceInvocation invocation = ai.loomspan.internal.core.ExecutionBindingScope.requireResources(session);
+        invocation.requireActive(); session.resourceLifetime().requireActive();
+        if (source instanceof StoredResource framework) {
+            String reference = framework.reference();
+            Store store = stores.get(session);
+            StoredResource registered;
+            if (store != null) {
+                synchronized (store) { registered = store.published.get(VfsRef.parse(reference).relativePath()); }
+                if (registered != null && registered.sameContent(framework))
+                    return session.resourceLifetime().commit(() -> invocation.commit(() -> registered.view(invocation)));
+            }
+            throw new IOException("Foreign framework resource " + reference);
+        }
+        VirtualFileSystem.validateWrapping(source, fieldPath);
+        String filename = source.getFilename(), type = mime(null, filename);
+        return session.resourceLifetime().commit(() -> invocation.commit(() -> {
+            Store store = stores.computeIfAbsent(session, ignored -> {
+                Store value = new Store();
+                session.resourceLifetime().onRevocation(() -> terminate(session, value));
+                return value;
+            });
+            synchronized (store) {
+                String identity;
+                do { identity = nextIdentity().toString(); } while (!store.claimed.add(identity));
+                StoredResource registered = new StoredResource("ref://" + identity, filename, type, -1, null, source::getInputStream);
+                store.published.put(identity, registered);
+                return registered.view(invocation);
+            }
+        }));
+    }
+
     @Override public StoredResource create(LoomspanSession session, String path, String contentType, ResourceWriter writer) throws IOException
     {
         Objects.requireNonNull(session); Objects.requireNonNull(writer);
@@ -74,7 +108,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         invocation.requireActive();
         session.resourceLifetime().requireActive();
         boolean unnamed = path == null;
-        VfsRef ref = VfsRef.named(unnamed ? UUID.randomUUID().toString() : path);
+        VfsRef ref = VfsRef.named(unnamed ? nextIdentity().toString() : path);
         String filename = unnamed ? null : path.substring(path.lastIndexOf('/') + 1);
         String mime = mime(contentType, filename);
         Store store = session.resourceLifetime().commit(() -> {
@@ -94,7 +128,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             while (!store.claimed.add(ref.relativePath()))
             {
                 if (!unnamed) throw new IOException("Resource path already claimed: " + path);
-                ref = VfsRef.named(UUID.randomUUID().toString());
+                ref = VfsRef.named(nextIdentity().toString());
             }
         }
         final VfsRef identity = ref;

@@ -11,6 +11,15 @@ public interface VirtualFileSystem
     }
 
     Resource resolve(LoomspanSession session, VfsRef ref);
+    StoredResource register(LoomspanSession session, Resource source, String fieldPath) throws java.io.IOException;
+    static void validateWrapping(Resource source, String fieldPath) {
+        java.util.Objects.requireNonNull(source, "source");
+        if (source instanceof org.springframework.core.io.InputStreamResource || source.isOpen()) {
+            String reason = "Single-use or open Resource cannot be wrapped; use FileSystemResource or ByteArrayResource with independent streams";
+            throw new ai.loomspan.api.SkillInputValidationException(fieldPath + ": " + reason,
+                java.util.List.of(new ai.loomspan.api.SkillInputValidationIssue(fieldPath, "resource.repeatability", reason)));
+        }
+    }
 
     default StoredResource create(LoomspanSession session, String path, String contentType, java.io.InputStream source) throws java.io.IOException
     {

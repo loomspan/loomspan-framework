@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RefResolverTest {
     @FunctionalInterface
     private interface LookupOnlyFileSystem extends VirtualFileSystem {
+        @Override default StoredResource register(LoomspanSession session, org.springframework.core.io.Resource source, String fieldPath) { throw new UnsupportedOperationException(); }
         @Override default StoredResource create(LoomspanSession session, String path, String contentType, ResourceWriter writer) {
             throw new UnsupportedOperationException("Lookup fixture");
         }

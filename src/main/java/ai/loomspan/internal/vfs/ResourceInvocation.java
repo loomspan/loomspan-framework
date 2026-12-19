@@ -171,7 +171,7 @@ public final class ResourceInvocation implements AutoCloseable
                 try { delegate.reset(); requireActive(); }
                 finally { access.leave(); }
             }
-            @Override public void close() { access.requestClose(); }
+            @Override public void close() throws IOException { access.closeNormally(); }
         };
     }
 }

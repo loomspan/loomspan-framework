@@ -168,6 +168,14 @@ Use a record or DTO when the planner should discover stable fields such as `oper
 
 Use a typed map when arbitrary keys are part of the domain but all values share a type. For example, `Map<String, Integer>` communicates and validates integer values while retaining open keys.
 
+Internal wrapping validation rejects InputStreamResource (including subclasses
+reporting false from isOpen) and any Resource reporting isOpen, with the field
+path and a FileSystemResource or ByteArrayResource alternative. Validation does
+not probe bytes, length, existence or readability and allocates no reference.
+This policy is distinct from ordinary direct binding; public managed-resource
+receiving routes are unavailable. See [session references](standard-schemas.md#session-references)
+and SessionHostResourceTest#wrappingPolicyRejectsSingleUseWithoutProbes.
+
 ## Known Boundaries
 
 - Loomspan does not infer fixed fields or domain rules from generic-map usage.

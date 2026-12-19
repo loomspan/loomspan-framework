@@ -26,6 +26,7 @@ class VirtualFileSystemTest {
     void resolveStringBridgeDelegatesThroughTypedContract() {
         AtomicReference<VfsRef> resolvedRef = new AtomicReference<>();
         VirtualFileSystem vfs = new VirtualFileSystem() {
+            @Override public StoredResource register(LoomspanSession session, org.springframework.core.io.Resource source, String fieldPath) { throw new UnsupportedOperationException(); }
             @Override public StoredResource create(LoomspanSession session, String path, String contentType, ResourceWriter writer) {
                 throw new UnsupportedOperationException();
             }

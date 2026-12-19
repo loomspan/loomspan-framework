@@ -144,7 +144,7 @@ even if the producer catches the exception. The diagnostic identifies the settin
 and configured value.
 
 Only storage created by this backend is charged. Explicit copies charge their own
-bytes; reading or sharing an existing reference does not. Other engines and files
+bytes and slots; internal noncopying host registrations consume neither. Reading or sharing an existing reference does not charge again. Other engines and files
 left by prior processes do not contribute. Successful discard releases capacity
 once; failed deletion retains the unreclaimed bytes. Handles, readers and destinations
 belong to the current invocation and expire on return, failure or cancellation.
@@ -158,8 +158,7 @@ closure may delay reclamation; idle application callbacks do not. Close and dele
 run independently of completion and shutdown. A failed terminal deletion is warned,
 remains charged to the engine, and is not retained for a later retry. Shared parents,
 unrelated content and other sessions are preserved. Hosts manage files left by a
-process crash. Resource creation remains an internal Framework facility; noncopying
-host registration is unavailable.
+process crash. Resource creation and noncopying host registration remain internal Framework facilities; there is no supported public registration API.
 
 Storage limits are independent of `loomspan.session.attachments.max-size`. A file
 larger than the attachment cap remains readable for ordinary consumption, while
@@ -171,3 +170,5 @@ Evidence: `LoomspanPropertiesTest#resourcePropertiesBindIndependently`,
 `DefaultMissionInputMaterializerTest#storedContentCanExceedAttachmentMaximum`.
 Invocation expiry, idle callback versus active write reclamation, owned cleanup
 and failed terminal deletion are covered by `SessionResourceLifecycleTest`.
+
+Host exemption, explicit copy charging and actual terminal engine-capacity recovery are covered by `SessionHostResourceTest`.

@@ -4,12 +4,14 @@ import org.springframework.core.io.AbstractResource;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** Immutable metadata and repeatable read-only access to a published resource. */
+/** Shared metadata and repeatable read-only access to a published resource. */
 public final class StoredResource extends AbstractResource
 {
     @FunctionalInterface
     interface Opener { InputStream open() throws IOException; }
-    private final String reference, filename, contentType, sha256;
+    private final String reference, filename, contentType;
+    private volatile String sha256;
+    private StoredResource shared = this;
     private final long length;
     private final Opener opener;
     private ResourceInvocation invocation;
@@ -17,6 +19,7 @@ public final class StoredResource extends AbstractResource
     {
         StoredResource view = new StoredResource(reference, filename, contentType, length, sha256, opener);
         view.invocation = owner;
+        view.shared = shared;
         return view;
     }
     private void requireActive()
@@ -31,9 +34,39 @@ public final class StoredResource extends AbstractResource
     }
     public String reference() { requireActive(); return reference; }
     public String contentType() { requireActive(); return contentType; }
-    public String sha256() { requireActive(); return sha256; }
+    public String sha256() throws IOException {
+        try {
+            invocation.requireActive();
+            String cached = shared.sha256;
+            if (cached != null) return invocation.commit(() -> cached);
+            java.security.MessageDigest digest;
+            try { digest = java.security.MessageDigest.getInstance("SHA-256"); }
+            catch (java.security.NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
+            try (InputStream input = getInputStream()) {
+                byte[] buffer = new byte[8192]; int count;
+                while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
+            }
+            String result = java.util.HexFormat.of().formatHex(digest.digest());
+            return invocation.commit(() -> { shared.sha256 = result; return result; });
+        } catch (IOException ex) { throw failure(ex); }
+    }
+    boolean host() { return length < 0; }
+    boolean sameContent(StoredResource other) { return shared == other.shared; }
+    private IOException failure(IOException cause) { return new IOException("Unavailable resource " + reference, cause); }
     @Override public String getFilename() { requireActive(); return filename; }
-    @Override public long contentLength() { requireActive(); return length; }
+    @Override public long contentLength() throws IOException {
+        try {
+            invocation.requireActive();
+            if (!host()) return invocation.commit(() -> length);
+            long size = 0;
+            try (InputStream input = getInputStream()) {
+                byte[] buffer = new byte[8192]; int count;
+                while ((count = input.read(buffer)) != -1) size = Math.addExact(size, count);
+            }
+            long result = size;
+            return invocation.commit(() -> result);
+        } catch (IOException ex) { throw failure(ex); }
+    }
     @Override public boolean exists() { requireActive(); return true; }
     @Override public boolean isReadable() { requireActive(); return true; }
     @Override public String getDescription() { return reference; }
@@ -41,6 +74,16 @@ public final class StoredResource extends AbstractResource
     {
         if (invocation == null) throw new IOException("Unbound resource descriptor");
         invocation.requireActive();
-        return invocation.track(opener.open());
+        try {
+            InputStream tracked = invocation.track(opener.open());
+            return new java.io.FilterInputStream(tracked) {
+                @Override public int read() throws IOException { try { return in.read(); } catch (IOException ex) { throw failure(ex); } }
+                @Override public int read(byte[] bytes, int offset, int length) throws IOException { try { return in.read(bytes, offset, length); } catch (IOException ex) { throw failure(ex); } }
+                @Override public long skip(long count) throws IOException { try { return in.skip(count); } catch (IOException ex) { throw failure(ex); } }
+                @Override public int available() throws IOException { try { return in.available(); } catch (IOException ex) { throw failure(ex); } }
+                @Override public synchronized void reset() throws IOException { try { in.reset(); } catch (IOException ex) { throw failure(ex); } }
+                @Override public void close() throws IOException { try { super.close(); } catch (IOException ex) { throw failure(ex); } }
+            };
+        } catch (IOException ex) { throw failure(ex); }
     }
 }
