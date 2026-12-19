@@ -3,7 +3,6 @@ package ai.loomspan.internal.core;
 import ai.loomspan.api.SkillKind;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JavaType;
-import tools.jackson.databind.introspect.BeanPropertyDefinition;
 import ai.loomspan.api.SkillMethod;
 import ai.loomspan.api.SkillExecutor;
 import ai.loomspan.api.extensions.v1.SkillExecutorInvocation;
@@ -21,15 +20,12 @@ import org.springframework.aop.support.AopUtils;
 import org.springframework.core.BridgeMethodResolver;
 import org.springframework.core.MethodIntrospector;
 import org.springframework.core.annotation.AnnotatedElementUtils;
-import org.springframework.core.io.Resource;
-import org.springframework.util.StreamUtils;
 import org.springframework.util.ClassUtils;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,7 +33,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 public class SkillMethodBeanPostProcessor implements BeanPostProcessor, BeanFactoryAware
 {
@@ -360,6 +355,12 @@ public class SkillMethodBeanPostProcessor implements BeanPostProcessor, BeanFact
 
         for (int index = 0; index < parameters.length; index++)
         {
+            if (parameterTypes.get(index).getRawClass() == ai.loomspan.api.SkillResources.class)
+            {
+                var session = ExecutionBindingScope.requireCurrent().session();
+                bound[index] = beanFactory.getBean(ai.loomspan.internal.vfs.RefResolver.class).resources(session);
+                continue;
+            }
             Parameter parameter = parameters[index];
             Parameter contractParameter = contractParameters[index];
             Object rawValue = arguments.get(contractParameter.getName());
@@ -378,246 +379,10 @@ public class SkillMethodBeanPostProcessor implements BeanPostProcessor, BeanFact
         return bound;
     }
 
-    private Object convertArgument(Parameter parameter, JavaType parameterJavaType, Object rawValue, List<InputStream> openedStreams)
+    private Object convertArgument(Parameter parameter, JavaType type, Object value, List<InputStream> streams)
     {
-        if (rawValue == null)
-        {
-            return null;
-        }
-
-        Class<?> parameterType = parameterJavaType.getRawClass();
-
-        if (Resource.class.isAssignableFrom(parameterType))
-        {
-            return convertToResource(parameter, rawValue);
-        }
-        if (byte[].class.equals(parameterType))
-        {
-            return convertToBytes(parameter, rawValue);
-        }
-        if (InputStream.class.isAssignableFrom(parameterType))
-        {
-            InputStream stream = convertToInputStream(parameter, rawValue);
-            openedStreams.add(stream);
-            return stream;
-        }
-        if (String.class.equals(parameterType) && rawValue instanceof Resource resource)
-        {
-            return convertResourceToString(parameter, resource);
-        }
-        if (parameterType.isInstance(rawValue)
-                && !parameterJavaType.isContainerType()
-                && isSimpleBindableType(parameterType))
-        {
-            return rawValue;
-        }
-
-        Object materializedValue = materializeValue(rawValue, parameterJavaType, openedStreams);
-        return bindMaterializedContainer(materializedValue, parameterJavaType);
+        return new JavaResourceInputBinder(objectMapper, beanFactory, streams).bind(value, type, parameter.getName());
     }
-
-    private Object bindMaterializedContainer(Object value, JavaType type)
-    {
-        if (value == null) return null;
-        // Only runtime-handle containers need this path. Ordinary DTO/scalar conversion
-        // remains owned by the application mapper, including its conversion failures.
-        if (!containsRuntimeLeaf(type)) return objectMapper.convertValue(value, type);
-        Class<?> raw = type.getRawClass();
-        if (LoomspanMethodInputSchemaGenerator.isRuntimeLeaf(raw))
-        {
-            if (!raw.isInstance(value)) return objectMapper.convertValue(value, type);
-            return value;
-        }
-        JavaType childType = type.getContentType();
-        if (type.isArrayType() && value instanceof List<?> items)
-        {
-            Object array = java.lang.reflect.Array.newInstance(childType.getRawClass(), items.size());
-            for (int i = 0; i < items.size(); i++)
-                java.lang.reflect.Array.set(array, i, bindMaterializedContainer(items.get(i), childType));
-            return array;
-        }
-        if (type.isCollectionLikeType() && value instanceof java.util.Collection<?> items
-                && java.util.Collection.class.isAssignableFrom(raw))
-        {
-            @SuppressWarnings("unchecked")
-            java.util.Collection<Object> result = (java.util.Collection<Object>) objectMapper.convertValue(List.of(), type);
-            for (Object item : items) result.add(bindMaterializedContainer(item, childType));
-            return result;
-        }
-        if (type.isMapLikeType() && value instanceof Map<?, ?> values)
-        {
-            @SuppressWarnings("unchecked")
-            Map<Object,Object> result = (Map<Object,Object>) objectMapper.convertValue(Map.of(), type);
-            values.forEach((key, item) -> result.put(key, bindMaterializedContainer(item, childType)));
-            return result;
-        }
-        return objectMapper.convertValue(value, type);
-    }
-
-    private boolean containsRuntimeLeaf(JavaType type)
-    {
-        if (LoomspanMethodInputSchemaGenerator.isRuntimeLeaf(type.getRawClass())) return true;
-        return type.isContainerType() && type.getContentType() != null && containsRuntimeLeaf(type.getContentType());
-    }
-
-    private Object materializeValue(Object rawValue, JavaType targetType, List<InputStream> openedStreams)
-    {
-        if (rawValue == null)
-        {
-            return null;
-        }
-
-        Class<?> rawClass = targetType.getRawClass();
-        if (Resource.class.isAssignableFrom(rawClass))
-        {
-            return rawValue;
-        }
-        if (String.class.equals(rawClass) && rawValue instanceof Resource resource)
-        {
-            return convertResourceToString(null, resource);
-        }
-        if (byte[].class.equals(rawClass) && rawValue instanceof Resource resource)
-        {
-            return convertToBytes(null, resource);
-        }
-        if (InputStream.class.isAssignableFrom(rawClass) && rawValue instanceof Resource resource)
-        {
-            InputStream stream = convertToInputStream(null, resource);
-            openedStreams.add(stream);
-            return stream;
-        }
-        if (targetType.isMapLikeType() && rawValue instanceof Map<?, ?> mapValue)
-        {
-            JavaType valueType = targetType.getContentType() == null
-                    ? objectMapper.constructType(Object.class)
-                    : targetType.getContentType();
-            Map<Object, Object> materialized = new LinkedHashMap<>();
-            mapValue.forEach((key, value) -> materialized.put(key, materializeValue(value, valueType, openedStreams)));
-            return materialized;
-        }
-        if (targetType.isCollectionLikeType() && rawValue instanceof List<?> listValue)
-        {
-            JavaType contentType = targetType.getContentType() == null
-                    ? objectMapper.constructType(Object.class)
-                    : targetType.getContentType();
-            return listValue.stream()
-                    .map(value -> materializeValue(value, contentType, openedStreams))
-                    .toList();
-        }
-        if (rawClass.isArray() && rawValue instanceof List<?> listValue)
-        {
-            JavaType contentType = targetType.getContentType() == null
-                    ? objectMapper.constructType(Object.class)
-                    : targetType.getContentType();
-            return listValue.stream()
-                    .map(value -> materializeValue(value, contentType, openedStreams))
-                    .toList();
-        }
-        if (rawValue instanceof Map<?, ?> mapValue && !isSimpleBindableType(rawClass))
-        {
-            Map<String, JavaType> propertyTypes = propertyTypes(targetType);
-            Map<String, Object> materialized = new LinkedHashMap<>();
-            mapValue.forEach((key, value) ->
-            {
-                String propertyName = String.valueOf(key);
-                JavaType propertyType = propertyTypes.getOrDefault(propertyName, objectMapper.constructType(Object.class));
-                materialized.put(propertyName, materializeValue(value, propertyType, openedStreams));
-            });
-            return materialized;
-        }
-        return rawValue;
-    }
-
-    private Map<String, JavaType> propertyTypes(JavaType targetType)
-    {
-        return objectMapper._deserializationContext()
-                .introspectBeanDescriptionForCreation(targetType)
-                .findProperties()
-                .stream()
-                .filter(definition -> definition.getPrimaryMember() != null)
-                .collect(Collectors.toMap(
-                        BeanPropertyDefinition::getName,
-                        definition -> definition.getPrimaryMember().getType(),
-                        (left, right) -> left,
-                        LinkedHashMap::new));
-    }
-
-    private boolean isSimpleBindableType(Class<?> rawClass)
-    {
-        return rawClass.isPrimitive()
-                || Number.class.isAssignableFrom(rawClass)
-                || CharSequence.class.isAssignableFrom(rawClass)
-                || Boolean.class.equals(rawClass)
-                || Enum.class.isAssignableFrom(rawClass)
-                || Object.class.equals(rawClass);
-    }
-
-    private Resource convertToResource(Parameter parameter, Object rawValue)
-    {
-        if (rawValue instanceof Resource resource)
-        {
-            return resource;
-        }
-        throw new IllegalArgumentException("Parameter '" + parameterName(parameter) + "' requires a Resource-backed ref payload");
-    }
-
-    private byte[] convertToBytes(Parameter parameter, Object rawValue)
-    {
-        if (rawValue instanceof byte[] bytes)
-        {
-            return bytes;
-        }
-        if (rawValue instanceof Resource resource)
-        {
-            try (InputStream stream = resource.getInputStream())
-            {
-                return StreamUtils.copyToByteArray(stream);
-            }
-            catch (IOException ex)
-            {
-                throw new IllegalStateException("Failed to read binary payload for parameter '" + parameterName(parameter) + "'", ex);
-            }
-        }
-        return objectMapper.convertValue(rawValue, byte[].class);
-    }
-
-    private InputStream convertToInputStream(Parameter parameter, Object rawValue)
-    {
-        if (rawValue instanceof InputStream stream)
-        {
-            return stream;
-        }
-        if (rawValue instanceof Resource resource)
-        {
-            try
-            {
-                return resource.getInputStream();
-            }
-            catch (IOException ex)
-            {
-                throw new IllegalStateException("Failed to open stream for parameter '" + parameterName(parameter) + "'", ex);
-            }
-        }
-        throw new IllegalArgumentException("Parameter '" + parameterName(parameter) + "' requires a Resource-backed ref payload");
-    }
-
-    private String convertResourceToString(Parameter parameter, Resource resource)
-    {
-        try (InputStream stream = resource.getInputStream())
-        {
-            return StreamUtils.copyToString(stream, StandardCharsets.UTF_8);
-        }
-        catch (IOException ex)
-        {
-            throw new IllegalStateException("Failed to read text payload for parameter '" + parameterName(parameter) + "'", ex);
-        }
-    }
-
-    private String parameterName(Parameter parameter)
-    {
-        return parameter == null ? "<nested>" : parameter.getName();
-    }
-
     private void closeStreams(String capabilityName, List<InputStream> openedStreams)
     {
         for (InputStream stream : openedStreams)

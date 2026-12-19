@@ -50,6 +50,7 @@ public final class LoomspanMethodInputSchemaGenerator
         Parameter[] contractParameters = contract.getParameters();
         for (int index = 0; index < implementationParameters.length; index++)
         {
+            if (types.get(index).getRawClass() == ai.loomspan.api.SkillResources.class) continue;
             Parameter parameter = contractParameters[index];
             String name = parameter.getName();
             ObjectNode schema = schemaFor(types.get(index), method, name, new ArrayList<>());

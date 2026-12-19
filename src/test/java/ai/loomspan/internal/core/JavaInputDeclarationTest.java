@@ -366,4 +366,25 @@ class JavaInputDeclarationTest {
         }
     }
 
+    interface InjectedContract {
+        @SkillMethod(description="injection") String injected(String left, SkillResources resources,
+                @SkillParam(description="business handle") SkillResource document);
+    }
+    static class InjectedBean implements InjectedContract {
+        public String injected(String renamed, SkillResources service, SkillResource renamedHandle) { return renamed; }
+    }
+    static class ServiceOnly {
+        @SkillMethod(description="service only") String only(SkillResources resources) {return "ok";}
+    }
+    @Test void injectionExcludesOnlyServiceAndPreservesInterfacePositions() {
+        var c=register(new InjectedBean());
+        assertThat(c.inputContract().schema().tree().path("properties").size()).isEqualTo(2);
+        assertThat(property(c,"document").path("description").asText()).isEqualTo("business handle");
+        assertThat(c.inputContract().schema().tree().path("required").toString()).isEqualTo("[\"left\",\"document\"]");
+    }
+    @Test void serviceOnlyHasEmptyClosedBusinessSchema() {
+        var c=register(new ServiceOnly());
+        assertThat(c.inputContract().schema().tree().path("properties").size()).isZero();
+        assertThat(c.inputContract().schema().tree().path("additionalProperties").asBoolean()).isFalse();
+    }
 }

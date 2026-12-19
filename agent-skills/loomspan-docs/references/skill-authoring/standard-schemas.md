@@ -200,9 +200,7 @@ and its readers expire with their invocation or cancellation. Producer expiry le
 published bytes available to other live invocations in the same session. Session
 completion fences access and requests asynchronous owned cleanup; see
 [resource storage budgets](execution-limits.md#resource-storage-budgets) for capacity
-retention and host management of crash leftovers. Creation remains
-an internal runtime operation; there is no supported application-facing resource
-creation API. `VfsRefTest`, `SessionResourceStorageTest`, `VirtualFileSystemTest`
+retention and host management of crash leftovers. Create content through invocation-scoped `SkillResources`; see [Java resources](../java-api/java-skills.md#invocation-scoped-binary-resources). `VfsRefTest`, `SessionResourceStorageTest`, `VirtualFileSystemTest`
 and `DefaultMissionInputMaterializerTest` cover identity and local resolution.
 
 Internal host registration assigns ref://<UUID> without reading bytes or creating
@@ -214,8 +212,7 @@ request through tracked readers; only a complete successful SHA-256 is cached
 across invocation views. Failed metadata reads close their readers and can be
 retried by an authorized consumer. Cleanup closes Framework readers and removes
 registrations without deleting the host original. SessionHostResourceTest covers
-these internal semantics. There is no supported public registration or managed
-resource input API; ordinary direct Resource binding retains its existing behavior.
+these internal semantics. Callable `SkillResource` leaves wrap repeatable hosts through this registration path. Ordinary direct Resource binding retains its existing behavior.
 
 ## Attachment materialization and recorded descriptors
 

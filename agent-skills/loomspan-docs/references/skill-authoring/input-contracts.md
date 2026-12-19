@@ -172,8 +172,7 @@ Internal wrapping validation rejects InputStreamResource (including subclasses
 reporting false from isOpen) and any Resource reporting isOpen, with the field
 path and a FileSystemResource or ByteArrayResource alternative. Validation does
 not probe bytes, length, existence or readability and allocates no reference.
-This policy is distinct from ordinary direct binding; public managed-resource
-receiving routes are unavailable. See [session references](standard-schemas.md#session-references)
+This policy is distinct from ordinary direct binding; callable `SkillResource` receiving leaves wrap repeatable hosts. See [session references](standard-schemas.md#session-references)
 and SessionHostResourceTest#wrappingPolicyRejectsSingleUseWithoutProbes.
 
 ## Known Boundaries
@@ -202,3 +201,10 @@ and SessionHostResourceTest#wrappingPolicyRejectsSingleUseWithoutProbes.
   standard-tool child dispatch and reference-to-Resource resolution. Prompt renderer
   and builder tests cover contract-specific guidance. These checks do not establish
   every callback/manager path or hosted provider acceptance.
+
+Callable SkillResources parameters are injected and excluded from business schemas.
+SkillResource remains business data, including nested records/DTOs and containers.
+Application property names and ordinary conversions apply without serializing live
+handles. See [Java resource binding](../java-api/java-skills.md#invocation-scoped-binary-resources)
+for examples, repeatable host alternatives and invocation lifetime. Evidence:
+JavaResourceBindingTest and CallableResourceIntegrationTest.

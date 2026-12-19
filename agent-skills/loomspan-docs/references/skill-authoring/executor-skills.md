@@ -377,7 +377,7 @@ Both Java roles return a direct resource or reference string as exact unquoted
 text. Nested resources use `@JsonValue` with the application mapper and naming
 strategy. With annotations disabled, supply explicit nested reference strings.
 An ordinary Spring Resource has no implicit reference result semantics.
-Callable method resource-service injection is unavailable. For untransformed
+Callable methods receive the same invocation-scoped service through `SkillResources` parameters; see [Java resource binding](../java-api/java-skills.md#invocation-scoped-binary-resources). For untransformed
 generic executor inputs, whole references resolve recursively through maps,
 lists and arrays. Explicit input schemas retain their declared selection rules.
 

@@ -363,9 +363,37 @@ Both Java roles return a direct resource or reference string as exact unquoted
 text. Nested resources use `@JsonValue` with the application mapper and naming
 strategy. With annotations disabled, supply explicit nested reference strings.
 An ordinary Spring Resource has no implicit reference result semantics.
-Callable method resource-service injection is unavailable. For untransformed
-generic executor inputs, whole references resolve recursively through maps,
-lists and arrays. Explicit input schemas retain their declared selection rules.
+Callable methods receive `SkillResources` through invocation-scoped injection.
+Only business parameters appear in the generated schema; `SkillResource` remains
+business data. References bind to `SkillResource`, Spring `Resource`, `InputStream`
+and `byte[]`, including nested records, DTOs, arrays, collections and string-keyed
+maps. Handle binding opens no stream and never serializes a handle. Stream and
+byte binding consume content. Application property naming, creators and ordinary
+conversions apply.
 
-Evidence: `InvocationSkillResourcesTest`, `ExecutorResourceIntegrationTest`,
+```java
+record UploadRequest(String key, SkillResource document) {}
+record Part(Map<String, SkillResource> documents) {}
+class Batch { public List<Part> parts; }
+
+@SkillMethod(description = "Consume a document")
+String consume(SkillResources resources, UploadRequest upload) throws IOException {
+    return new String(upload.document().getContentAsByteArray(), StandardCharsets.UTF_8);
+}
+```
+
+Repeatable host resources requested as `SkillResource` register lazily during
+authorized execution without reading content or copying bytes. Keep the host bytes
+stable and available. `InputStreamResource` subclasses and resources reporting
+`isOpen()` reject with the input path; use `FileSystemResource` or `ByteArrayResource`.
+Ordinary direct resource/stream consumption retains its ownership rules.
+Framework-opened readers close on binding failure, return and exceptions, and are
+fenced on cancellation. Injected services and handles expire after their invocation.
+A later consumer in the same live session resolves reference text with fresh authority.
+
+For untransformed generic executor inputs, whole references resolve recursively
+through maps, lists and arrays. Explicit schemas retain declared selection rules.
+
+Evidence: `JavaResourceBindingTest`, `CallableResourceIntegrationTest`,
+`InvocationSkillResourcesTest`, `ExecutorResourceIntegrationTest`,
 `SharedJavaDiscoveryInvocationTest` and `LoomspanPublicSurfaceArchitectureTest`.

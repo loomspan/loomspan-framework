@@ -126,7 +126,7 @@ public final class ResourceInvocation implements AutoCloseable
         }
     }
 
-    InputStream track(InputStream delegate) throws IOException
+    public InputStream track(InputStream delegate) throws IOException
     {
         Access access = new Access(delegate, () -> {});
         try { requireActive(); }
