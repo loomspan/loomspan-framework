@@ -42,7 +42,7 @@ class SchemaDeclarationFixturesTest {
         }
         var attachment = compiler.compile(document("valid", "attachment-input-skill").path("input_schema"),
                 StandardSchemaCompiler.Role.INPUT, StandardSchemaCompiler.Origin.AUTHORED);
-        assertEquals("image", attachment.tree().at("/properties/image/x-loomspan-attachment/media_type").textValue());
+        assertTrue(attachment.tree().at("/properties/image/x-loomspan-attachment").booleanValue());
         assertEquals("string", attachment.providerTree().at("/properties/image/type").textValue());
         assertFalse(attachment.providerTree().at("/properties/image").has("x-loomspan-attachment"));
     }
@@ -85,7 +85,7 @@ class SchemaDeclarationFixturesTest {
         var document = document("invalid", "attachment-missing-allowed-content-types-skill");
         var failure = assertThrows(StandardSchemaCompiler.DeclarationException.class, () -> compiler.compile(
                 document.path("input_schema"), StandardSchemaCompiler.Role.INPUT, StandardSchemaCompiler.Origin.AUTHORED));
-        assertEquals("/properties/image/x-loomspan-attachment/allowed_content_types", failure.path());
+        assertEquals("/properties/image/x-loomspan-attachment", failure.path());
     }
 
     @Test void expressionGrammarAndChildResolutionAreNotDeclarationCompilerResponsibilities() throws IOException {

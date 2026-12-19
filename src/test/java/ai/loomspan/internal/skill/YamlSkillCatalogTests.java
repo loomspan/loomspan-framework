@@ -993,8 +993,7 @@ class YamlSkillCatalogTests {
                     var image = definition.inputSchema().tree().path("properties").path("image");
                     assertThat(image.path("type").textValue()).isEqualTo("string");
                     var attachment = image.path("x-loomspan-attachment");
-                    assertThat(attachment.path("media_type").textValue()).isEqualTo("image");
-                    assertThat(attachment.path("allowed_content_types").get(0).textValue()).isEqualTo("image/jpeg");
+                    assertThat(attachment.booleanValue()).isTrue();
                 });
     }
 
@@ -1016,8 +1015,8 @@ class YamlSkillCatalogTests {
                 .run(context -> assertThat(context.getStartupFailure())
                         .isNotNull()
                         .hasMessageContaining("attachment-missing-allowed-content-types-skill.yaml")
-                        .hasMessageContaining("field 'input_schema/properties/image/x-loomspan-attachment/allowed_content_types'")
-                        .hasMessageContaining("requires a nonempty list of nonblank strings"));
+                        .hasMessageContaining("field 'input_schema/properties/image/x-loomspan-attachment'")
+                        .hasMessageContaining("boolean metadata"));
 
         contextRunner
                 .withPropertyValues("loomspan.skills.locations=classpath:/skills/invalid/non-attachment-media-field-skill.yaml")
@@ -1036,8 +1035,8 @@ class YamlSkillCatalogTests {
                         .isNotNull()
                         .hasMessageContaining("attachment-malformed-mime-skill.yaml")
                         .hasMessageContaining("attachment-malformed-mime")
-                        .hasMessageContaining("input_schema/properties/image/x-loomspan-attachment/allowed_content_types/1")
-                        .hasMessageContaining("not-a-mime"));
+                        .hasMessageContaining("input_schema/properties/image/x-loomspan-attachment")
+                        .hasMessageContaining("boolean metadata"));
     }
 
     @Test

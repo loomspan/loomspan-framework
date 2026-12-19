@@ -20,7 +20,7 @@ class DefaultExecutionTraceRecorderAttachmentTest
     {
         var result = new java.util.LinkedHashMap<String, Object>();
         result.put("attachment", true); result.put("fieldPath", pointer); result.put("name", null);
-        result.put("contentType", "application/pdf"); result.put("mediaType", "PDF"); result.put("source", source);
+        result.put("contentType", "application/pdf"); result.put("source", source);
         result.put("sizeBytes", 4L); result.put("sha256", "abc");
         result.put("metadata", Map.of("token", "canonical-value", "note", "exact"));
         return java.util.Collections.unmodifiableMap(result);

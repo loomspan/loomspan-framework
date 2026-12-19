@@ -26,8 +26,7 @@ class NamespaceSettingsTest {
         var materializer = new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(mock(ai.loomspan.internal.vfs.RefResolver.class));
         var manifest = new YamlSkillManifest(); manifest.setName("child");
         manifest.setInputSchema(ai.loomspan.internal.serialization.LoomspanJacksonCodecs.defaults().schemaTree().readTree("""
-                {"type":"object","properties":{"image":{"type":"string","x-loomspan-attachment":{
-                "media_type":"image","allowed_content_types":["image/jpeg"]}}}}
+                {"type":"object","properties":{"image":{"type":"string","x-loomspan-attachment":true}}}
                 """));
         var definition = new YamlSkillDefinition(YamlSkillDefinition.Form.MODEL, "tax", new ByteArrayResource(new byte[0]), manifest,
                 new EffectiveSkillExecutionConfiguration("model", "connection", AiDriver.OPENAI, "provider", null));

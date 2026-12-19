@@ -76,6 +76,7 @@ public class DefaultMissionExecutionEngine implements MissionExecutionEngine
             ExecutionBinding capturedBinding = ExecutionBindingScope.requireCurrent();
             MissionLifecycle lifecycle = capturedBinding.requireMission().lifecycle();
             RenderedMissionInput renderedInput = missionInputMaterializer.materialize(session, definition, objective, missionInput);
+            capturedBinding.requireMission().captureInput(renderedInput.preparedInput());
             if (!renderedInput.attachments().isEmpty())
                 executionStateService.recordAttachments(session, skillName, attachmentDescriptors(renderedInput));
             if (planningEnabled)
@@ -145,7 +146,7 @@ public class DefaultMissionExecutionEngine implements MissionExecutionEngine
                         && !cancelling && !Thread.currentThread().isInterrupted() && shouldExplainAttachmentFailure(ex))
                 {
                     String mediaDetails = renderedInput.attachments().stream()
-                            .map(attachment -> attachment.mediaType() + "/" + attachment.contentType())
+                            .map(attachment -> attachment.contentType())
                             .collect(java.util.stream.Collectors.joining(", "));
                     throw new IllegalStateException("Model call for skill '" + skillName + "' using framework model '"
                             + executionConfiguration.frameworkModel() + "' through connection '" + executionConfiguration.connection()
@@ -211,7 +212,7 @@ public class DefaultMissionExecutionEngine implements MissionExecutionEngine
     @Nullable
     private Map<String, Object> planningInput(@Nullable Map<String, Object> originalInput, RenderedMissionInput renderedInput)
     {
-        return renderedInput.attachments().isEmpty() ? originalInput : renderedInput.traceSafeInput();
+        return renderedInput.traceSafeInput();
     }
 
 

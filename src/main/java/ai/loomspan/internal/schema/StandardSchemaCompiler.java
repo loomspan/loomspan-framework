@@ -76,6 +76,7 @@ public final class StandardSchemaCompiler {
         if (node.has("enum") && node.get("enum").isArray()) for (var value : node.get("enum")) if (value.isContainer()) throw failure(path + "/enum", "enum values must be JSON scalars");
         if (node.has("x-loomspan-attachment")) attachment(node.get("x-loomspan-attachment"), role, ordinary, path + "/x-loomspan-attachment");
         if (node.has("x-loomspan-resource") && (role != Role.INPUT || !"string".equals(ordinary) || !node.get("x-loomspan-resource").isBoolean())) throw failure(path + "/x-loomspan-resource", "requires an input string leaf and boolean metadata");
+        if (node.path("x-loomspan-attachment").asBoolean(false) && node.path("x-loomspan-resource").asBoolean(false)) throw failure(path, "x-loomspan-attachment and x-loomspan-resource cannot both be true");
         if (node.has("x-loomspan-evidence")) {
             var evidence = node.get("x-loomspan-evidence");
             if (role != Role.OUTPUT || !immediate || !evidence.isString() || evidence.textValue().isBlank()) throw failure(path + "/x-loomspan-evidence", "requires a nonblank string on an immediate root output property");
@@ -91,20 +92,9 @@ public final class StandardSchemaCompiler {
         }
     }
     private void attachment(JsonNode value, Role role, String type, String path) {
-        if (role != Role.INPUT || !"string".equals(type) || !value.isObject()) throw failure(path, "attachment requires an input string leaf and object metadata");
-        for (String key : value.propertyNames()) if (!Set.of("media_type", "allowed_content_types").contains(key)) throw failure(path + "/" + escape(key), "unknown attachment field");
-        if (!value.path("media_type").isString() || !Set.of("image", "pdf", "audio", "video", "file").contains(value.path("media_type").textValue())) throw failure(path + "/media_type", "unsupported attachment media type");
-        var content = value.get("allowed_content_types");
-        if (content == null || !content.isArray() || content.isEmpty()) throw failure(path + "/allowed_content_types", "requires a nonempty list of nonblank strings");
-        for (int i = 0; i < content.size(); i++) {
-            var item = content.get(i);
-            if (!item.isString() || item.textValue().isBlank()) throw failure(path + "/allowed_content_types", "requires nonblank strings");
-            try { org.springframework.util.MimeTypeUtils.parseMimeType(item.textValue()); }
-            catch (IllegalArgumentException ex) {
-                throw failure(path + "/allowed_content_types/" + i, "invalid attachment MIME '" + item.textValue() + "': " + ex.getMessage());
-            }
-        }
+        if (role != Role.INPUT || !"string".equals(type) || !value.isBoolean()) throw failure(path, "attachment requires an input string leaf and boolean metadata");
     }
+
     private static String escape(String value) { return value.replace("~", "~0").replace("/", "~1"); }
     private static DeclarationException failure(String path, String detail) { return new DeclarationException(path, detail); }
     public static final class DeclarationException extends IllegalArgumentException {

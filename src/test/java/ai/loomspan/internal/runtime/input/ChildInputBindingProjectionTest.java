@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.*;
 
 class ChildInputBindingProjectionTest {
     @Test void boundResourceAndAttachmentLeavesRetainModelDispatch() {
-        for (String annotation : List.of("\"x-loomspan-resource\":true", "\"x-loomspan-attachment\":{\"media_type\":\"file\",\"allowed_content_types\":[\"text/plain\"]}")) {
+        for (String annotation : List.of("\"x-loomspan-resource\":true", "\"x-loomspan-attachment\":true")) {
             var contract = resolver.resolveFromToolSchema("{\"type\":\"object\",\"properties\":{\"document\":{\"type\":\"string\"," + annotation + "}},\"required\":[\"document\"],\"additionalProperties\":false}");
             assertThat(new ChildInputBindingProjection(contract, List.of(input("/document"))).dispatchEligibility().eligible()).isFalse();
         }

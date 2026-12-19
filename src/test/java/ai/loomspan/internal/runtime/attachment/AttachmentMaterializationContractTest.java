@@ -27,8 +27,7 @@ class AttachmentMaterializationContractTest
     private static final byte[] JPEG = {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 0x45, 0x23, 0x11};
     private static final String IMAGE = leaf("image", "image/jpeg", false), PDF = leaf("pdf", "application/pdf", false);
     private static String leaf(String media, String mime, boolean nullable) {
-        return "{\"type\":" + (nullable ? "[\"string\",\"null\"]" : "\"string\"")
-                + ",\"x-loomspan-attachment\":{\"media_type\":\"" + media + "\",\"allowed_content_types\":[\"" + mime + "\"]}}";
+        return "{\"type\":" + (nullable ? "[\"string\",\"null\"]" : "\"string\"") + ",\"x-loomspan-attachment\":true}";
     }
     private static String root(String leaf) {
         return "{\"type\":\"object\",\"required\":[\"file\"],\"properties\":{\"file\":" + leaf + "},\"additionalProperties\":false}";
@@ -132,17 +131,16 @@ class AttachmentMaterializationContractTest
         assertThatThrownBy(() -> render(root(IMAGE), Map.of("file", "not-ref"))).hasMessageContaining("invalid_attachment");
     }
 
-    @Test void parsedMimeEqualityHandlesFilenameAndSingleAllowedFallbackWithSignatureControls() {
-        for (String mime : List.of("image/jpeg", "IMAGE/JPEG", "ImAgE/JpEg")) for (String name : Arrays.asList("image.jpg", "unknown.extension", null)) {
-            var result = render(root(leaf("image", mime, false)), Map.of("file", resource(JPEG, name)));
-            assertThat(result.attachments()).hasSize(1); assertThat(result.attachments().getFirst().metadata()).containsEntry("allowedContentTypes", List.of(mime));
+    @Test void filenameInferenceAndSignatureIndependentDelivery() {
+        for (String name : Arrays.asList("image.jpg", "unknown.extension", null)) {
+            var result = render(root(IMAGE), Map.of("file", resource(new byte[16], name)));
+            assertThat(result.attachments().getFirst().contentType()).isEqualTo("image.jpg".equals(name) ? "image/jpeg" : "application/octet-stream");
+            assertThat(result.attachments().getFirst().descriptor()).doesNotContainKeys("mediaType", "metadata", "allowedContentTypes");
         }
-        assertThatThrownBy(() -> render(root(leaf("image", "image/png", false)), Map.of("file", resource(JPEG, "image.jpg")))).hasMessageContaining("is not allowed");
-        assertThatThrownBy(() -> render(root(IMAGE), Map.of("file", resource(new byte[16], "image.jpg")))).hasMessageContaining("content does not match");
     }
 
     @Test void nonrepeatableMissingAndNonresourceReferencesFailWithFieldContext() {
-        assertThatThrownBy(() -> render(root(IMAGE), Map.of("file", new InputStreamResource(new ByteArrayInputStream(JPEG))))).hasMessageContaining("repeatable Resource");
+        assertThatThrownBy(() -> render(root(IMAGE), Map.of("file", new InputStreamResource(new ByteArrayInputStream(JPEG))))).hasMessageContaining("Single-use");
         assertThatThrownBy(() -> render(root(IMAGE), Map.of("file", "ref://missing"))).hasMessageContaining("/file").hasCauseInstanceOf(IllegalArgumentException.class);
         resolved.put("ref://wrong", "text");
         assertThatThrownBy(() -> render(root(IMAGE), Map.of("file", "ref://wrong"))).hasMessageContaining("not a Resource");
@@ -161,9 +159,8 @@ class AttachmentMaterializationContractTest
     @Test void mimeParameterValuesAndActualEmptyResourceSizeRemainExact() {
         String mime = "application/pdf; profile=MixedCase";
         var result = render(root(leaf("pdf", mime, false)), Map.of("file", resource(new byte[0], null)));
-        assertThat(result.attachments().getFirst().contentType()).isEqualTo(mime);
+        assertThat(result.attachments().getFirst().contentType()).isEqualTo("application/octet-stream");
         assertThat(result.attachments().getFirst().sizeBytes()).isZero();
-        assertThat(result.attachments().getFirst().metadata()).containsEntry("allowedContentTypes", List.of(mime));
     }
 
     @Test void openingAndMidReadFailuresRetainOriginalCauseAndCloseStreams() {

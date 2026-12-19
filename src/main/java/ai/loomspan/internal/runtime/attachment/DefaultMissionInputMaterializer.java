@@ -11,8 +11,6 @@ import ai.loomspan.internal.skill.YamlSkillDefinition;
 import ai.loomspan.internal.vfs.RefResolver;
 import org.springframework.core.io.Resource;
 import org.springframework.lang.Nullable;
-import org.springframework.util.MimeTypeUtils;
-import org.springframework.util.StringUtils;
 import org.springframework.util.unit.DataSize;
 
 import java.io.IOException;
@@ -23,7 +21,6 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -69,14 +66,15 @@ public class DefaultMissionInputMaterializer implements MissionInputMaterializer
         if (!definition.hasDeclaredInputSchema())
         {
             String userText = MissionInputMessageFormatter.buildUserMessage(objective, safeInput);
-            return new RenderedMissionInput(userText, List.of(), safeInput);
+            return new RenderedMissionInput(userText, List.of(), safeInput, safeInput);
         }
 
         var admission = new SkillInputValidator().validate(safeInput, inputContractResolver.resolveYamlCapability(definition));
         if (!admission.valid()) throw new IllegalArgumentException("Invalid attachment mission input: " + admission.issues());
         JsonNode schema = definition.inputSchema().tree();
         List<LoomspanAttachment> attachments = new ArrayList<>();
-        Object traceSafe = materializeNode(session, schema, safeInput, "", attachments);
+        Map<String, Object> prepared = castMap((Map<?, ?>) prepareNode(session, schema, safeInput, ""));
+        Object traceSafe = materializeNode(session, schema, prepared, "", attachments);
         Map<String, Object> traceSafeInput = traceSafe instanceof Map<?, ?> map
                 ? castMap(map)
                 : Map.of();
@@ -88,7 +86,7 @@ public class DefaultMissionInputMaterializer implements MissionInputMaterializer
         return new RenderedMissionInput(
                 MissionInputMessageFormatter.buildUserMessage(objective, traceSafeInput),
                 attachments,
-                traceSafeInput);
+                traceSafeInput, prepared);
     }
 
     @SuppressWarnings("unchecked")
@@ -106,7 +104,7 @@ public class DefaultMissionInputMaterializer implements MissionInputMaterializer
         if (value == null || schema == null) return value;
         if (AttachmentSchemaNodes.isAttachment(schema))
         {
-            LoomspanAttachment attachment = materializeAttachment(session, schema, value, path);
+            LoomspanAttachment attachment = materializeAttachment(session, value, path);
             attachments.add(attachment);
             return attachment.descriptor();
         }
@@ -141,27 +139,25 @@ public class DefaultMissionInputMaterializer implements MissionInputMaterializer
     }
 
     private LoomspanAttachment materializeAttachment(LoomspanSession session,
-            JsonNode schema,
             Object value,
             String path)
     {
         String source;
         Resource resource;
-        if (value instanceof String ref && ref.matches("^ref://\\S+$"))
+        if (value instanceof String || value instanceof ai.loomspan.api.SkillResource)
         {
-            source = ref;
+            source = value instanceof String ref ? ref : ((ai.loomspan.api.SkillResource) value).reference();
             try
             {
-                Object resolved = refResolver.resolveArgument(ref, session);
+                if (value instanceof String ref) ai.loomspan.internal.vfs.VfsRef.parse(ref);
+                Object resolved = refResolver.resolveArgument(value, session);
                 if (!(resolved instanceof Resource resolvedResource))
-                {
                     throw new IllegalArgumentException("resolved value was not a Resource");
-                }
                 resource = resolvedResource;
             }
             catch (RuntimeException ex)
             {
-                throw new IllegalArgumentException("Attachment field '" + path + "' could not resolve " + ref + ": "
+                throw new IllegalArgumentException("Attachment field '" + path + "' could not resolve " + source + ": "
                         + ex.getMessage(), ex);
             }
         }
@@ -175,131 +171,36 @@ public class DefaultMissionInputMaterializer implements MissionInputMaterializer
             throw new IllegalArgumentException("Attachment field '" + path
                     + "' must be a strict ref:// value or Spring Resource");
         }
-        if (resource.isOpen())
-        {
-            throw new IllegalArgumentException("Attachment field '" + path
-                    + "' must be backed by a repeatable Resource, not an already-open stream");
-        }
-
-        JsonNode annotation = schema.get("x-loomspan-attachment");
-        List<String> allowedContentTypes = new ArrayList<>();
-        annotation.path("allowed_content_types").forEach(type -> allowedContentTypes.add(type.asText()));
-        AttachmentMediaType mediaType = AttachmentMediaType.fromManifest(annotation.path("media_type").asText());
-        String contentType = detectContentType(resource, allowedContentTypes);
-        var parsed = MimeTypeUtils.parseMimeType(contentType);
-        if (allowedContentTypes.stream().map(MimeTypeUtils::parseMimeType).noneMatch(parsed::equals))
-        {
-            throw new IllegalArgumentException("Attachment field '" + path + "' content type '" + contentType
-                    + "' is not allowed; expected one of " + allowedContentTypes);
-        }
-        validateMediaSignature(resource, parsed.getType() + "/" + parsed.getSubtype(), mediaType, path);
+        ai.loomspan.internal.vfs.VirtualFileSystem.validateWrapping(resource, path);
+        String contentType = resource instanceof ai.loomspan.api.SkillResource managed
+                ? managed.contentType() : ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem.mime(null, resource.getFilename());
         ReadResult read = digest(resource, path, maxSizeBytes());
         return new LoomspanAttachment(
                 path,
                 resource.getFilename(),
                 contentType,
-                mediaType,
                 source,
                 read.size(),
                 read.sha256(),
-                Map.of("allowedContentTypes", allowedContentTypes),
                 resource);
     }
 
-    private String detectContentType(Resource resource, List<String> allowedContentTypes)
-    {
-        String filename = resource.getFilename();
-        String byExtension = contentTypeFromFilename(filename);
-        if (byExtension != null)
-        {
-            return byExtension;
+    private Object prepareNode(LoomspanSession session, JsonNode schema, Object value, String path) {
+        if (value == null || schema == null) return value;
+        if (schema.path("x-loomspan-resource").asBoolean(false))
+            return refResolver.prepareExecutorValue(value, session, path, true);
+        if (value instanceof Map<?, ?> map) {
+            var copy = new LinkedHashMap<String, Object>();
+            map.forEach((key, child) -> { String name = (String) key;
+                copy.put(name, prepareNode(session, AttachmentSchemaNodes.property(schema, name), child, AttachmentSchemaNodes.child(path, name))); });
+            return java.util.Collections.unmodifiableMap(copy);
         }
-        if (allowedContentTypes.size() == 1)
-        {
-            return allowedContentTypes.get(0);
+        if (value instanceof List<?> list && schema.has("items")) {
+            var copy = new ArrayList<Object>();
+            for (int i=0; i<list.size(); i++) copy.add(prepareNode(session, schema.get("items"), list.get(i), AttachmentSchemaNodes.child(path, Integer.toString(i))));
+            return java.util.Collections.unmodifiableList(copy);
         }
-        return MimeTypeUtils.APPLICATION_OCTET_STREAM_VALUE;
-    }
-
-    @Nullable
-    private String contentTypeFromFilename(@Nullable String filename)
-    {
-        if (!StringUtils.hasText(filename) || !filename.contains("."))
-        {
-            return null;
-        }
-        String extension = filename.substring(filename.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
-        return switch (extension)
-        {
-            case "jpg", "jpeg" -> "image/jpeg";
-            case "png" -> "image/png";
-            case "gif" -> "image/gif";
-            case "webp" -> "image/webp";
-            case "pdf" -> "application/pdf";
-            case "txt", "text" -> "text/plain";
-            case "json" -> "application/json";
-            case "csv" -> "text/csv";
-            default -> null;
-        };
-    }
-
-    private void validateMediaSignature(Resource resource,
-            String contentType,
-            AttachmentMediaType mediaType,
-            String path)
-    {
-        if (mediaType != AttachmentMediaType.IMAGE)
-        {
-            return;
-        }
-        byte[] header = readHeader(resource, 16, path);
-        boolean valid = switch (contentType)
-        {
-            case "image/jpeg" -> startsWith(header, 0xFF, 0xD8, 0xFF);
-            case "image/png" -> startsWith(header, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A);
-            case "image/gif" -> startsWith(header, 0x47, 0x49, 0x46, 0x38);
-            case "image/webp" -> startsWith(header, 0x52, 0x49, 0x46, 0x46)
-                    && header.length >= 12
-                    && header[8] == 0x57
-                    && header[9] == 0x45
-                    && header[10] == 0x42
-                    && header[11] == 0x50;
-            default -> false;
-        };
-        if (!valid)
-        {
-            throw new IllegalArgumentException("Attachment field '" + path
-                    + "' content does not match declared image type '" + contentType + "'");
-        }
-    }
-
-    private byte[] readHeader(Resource resource, int byteCount, String path)
-    {
-        try (InputStream inputStream = resource.getInputStream())
-        {
-            return inputStream.readNBytes(byteCount);
-        }
-        catch (IOException ex)
-        {
-            throw new IllegalArgumentException("Attachment field '" + path
-                    + "' could not be read for content-type validation: " + ex.getMessage(), ex);
-        }
-    }
-
-    private boolean startsWith(byte[] header, int... expected)
-    {
-        if (header.length < expected.length)
-        {
-            return false;
-        }
-        for (int index = 0; index < expected.length; index++)
-        {
-            if ((header[index] & 0xFF) != expected[index])
-            {
-                return false;
-            }
-        }
-        return true;
+        return value;
     }
 
     private record ReadResult(long size, String sha256) {}

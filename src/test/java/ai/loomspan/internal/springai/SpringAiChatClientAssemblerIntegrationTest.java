@@ -493,7 +493,7 @@ class SpringAiChatClientAssemblerIntegrationTest
         {
             return ai.loomspan.internal.core.ExecutionBindingScope.supplyWith(binding, () ->
                     factory.create(definition, mode).call(new ModelInteractionRequest(
-                            "system", new RenderedMissionInput("user", List.of(), Map.of()),
+                            "system", new RenderedMissionInput("user", List.of(), Map.of(), Map.of()),
                             new ModelTraceContext(ModelExecutionIdentity.from(definition.requireExecutionConfiguration()),
                                     "default:test", "mission"), capabilities, planning, null)).content());
         }

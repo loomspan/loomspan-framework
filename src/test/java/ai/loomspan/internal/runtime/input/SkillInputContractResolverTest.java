@@ -11,11 +11,11 @@ import static org.mockito.Mockito.*;
 class SkillInputContractResolverTest {
     final SkillInputContractResolver resolver=new SkillInputContractResolver();
     @Test void yamlUsesItsCompiledCanonicalContractWithoutRewriting() {
-        var schema=new StandardSchemaCompiler().compile("{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"x-loomspan-attachment\":{\"media_type\":\"file\",\"allowed_content_types\":[\"text/plain\"]}}}}",StandardSchemaCompiler.Role.INPUT,StandardSchemaCompiler.Origin.AUTHORED);
+        var schema=new StandardSchemaCompiler().compile("{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"x-loomspan-attachment\":true}}}",StandardSchemaCompiler.Role.INPUT,StandardSchemaCompiler.Origin.AUTHORED);
         var definition=mock(YamlSkillDefinition.class);when(definition.hasDeclaredInputSchema()).thenReturn(true);when(definition.inputSchema()).thenReturn(schema);
         var contract=resolver.resolveYamlCapability(definition);
         assertThat(contract.schema()).isSameAs(schema);assertThat(contract.kind()).isEqualTo(SkillInputContract.SkillInputContractKind.YAML_EXPLICIT);
-        assertThat(schema.tree().at("/properties/file/x-loomspan-attachment/media_type").asText()).isEqualTo("file");
+        assertThat(schema.tree().at("/properties/file/x-loomspan-attachment").booleanValue()).isTrue();
         assertThat(LoomspanJacksonCodecs.defaults().schemaTree().readTree(resolver.toJsonSchema(contract)).at("/properties/file").has("x-loomspan-attachment")).isFalse();
     }
     @Test void preservesExactStandardTreesAndStripsOnlyProviderAnnotationsAtSchemaNodes() {

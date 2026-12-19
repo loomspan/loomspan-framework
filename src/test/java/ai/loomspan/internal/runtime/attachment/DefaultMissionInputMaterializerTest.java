@@ -39,6 +39,69 @@ class DefaultMissionInputMaterializerTest
   });
  }
 
+    @Test void referenceOnlyHostInputUsesOneReferenceForPlanningAndChildBinding() throws Exception {
+        var session = ai.loomspan.internal.core.TestLoomspanSessions.create(8, "default:test-entry");
+        ai.loomspan.internal.core.TestExecutionBindings.callWithSession(session, () -> {
+            var opens = new java.util.concurrent.atomic.AtomicInteger();
+            var host = new ByteArrayResource(new byte[]{1,2,3}) {
+                public String getFilename() { return "large.bin"; }
+                public java.io.InputStream getInputStream() throws java.io.IOException { opens.incrementAndGet(); return super.getInputStream(); }
+            };
+            var vfs = new SessionLocalVirtualFileSystem(tempDir);
+            var materializer = new DefaultMissionInputMaterializer(new DefaultRefResolver(vfs));
+            var def = definition();
+            var manifest = new YamlSkillManifest();
+            manifest.setName("forwarder"); manifest.setDescription("forwarder"); manifest.setModel("model");
+            manifest.setInputSchema(ai.loomspan.internal.serialization.LoomspanJacksonCodecs.defaults().schemaTree().readTree("""
+                {"type":"object","properties":{"file":{"type":"string","x-loomspan-resource":true}}}
+                """));
+            def = new YamlSkillDefinition(YamlSkillDefinition.Form.MODEL, "default", new ByteArrayResource(new byte[0]), manifest,
+                new EffectiveSkillExecutionConfiguration("model", "test-connection", AiDriver.OPENAI, "gpt-4.1-mini", null));
+            var original = Map.<String,Object>of("file",host);
+            var rendered = materializer.materialize(session, def, "route", original);
+            String ref = (String) rendered.preparedInput().get("file");
+            assertThat(ref).matches("ref://[0-9a-f-]{36}");
+            assertThat(rendered.traceSafeInput()).containsEntry("file",ref);
+            assertThat(rendered.userText()).contains(ref);
+            assertThat(rendered.attachments()).isEmpty();
+            assertThat(original).containsEntry("file",host);
+            assertThat(opens).hasValue(0);
+            var second = materializer.materialize(session,def,"route",rendered.preparedInput());
+            assertThat(second.preparedInput()).containsEntry("file",ref);
+            assertThat(opens).hasValue(0);
+            try (var input = vfs.resolve(session, ref).getInputStream()) { assertThat(input.readAllBytes()).containsExactly(1,2,3); }
+            assertThat(opens).hasValue(1);
+            return null;
+        });
+    }
+
+    @Test void managedMimeOverrideWinsIncludingParameters() throws Exception {
+        var session = ai.loomspan.internal.core.TestLoomspanSessions.create(8, "default:test-entry");
+        ai.loomspan.internal.core.TestExecutionBindings.callWithSession(session, () -> {
+            var vfs = new SessionLocalVirtualFileSystem(tempDir);
+            var stored = vfs.create(session,"misleading.jpg","application/pdf; profile=MixedCase", out -> out.write(new byte[0]));
+            var rendered = new DefaultMissionInputMaterializer(new DefaultRefResolver(vfs)).materialize(session,definition(),"read",Map.of("image",stored.reference()));
+            assertThat(rendered.attachments().getFirst().contentType()).isEqualTo(stored.contentType());
+            assertThat(rendered.attachments().getFirst().sizeBytes()).isZero();
+            return null;
+        });
+    }
+
+    @Test void directManagedAttachmentsCannotCrossSessions() throws Exception {
+        var owner = ai.loomspan.internal.core.TestLoomspanSessions.create(8, "default:test-entry");
+        var receiver = ai.loomspan.internal.core.TestLoomspanSessions.create(8, "default:test-entry");
+        var vfs = new SessionLocalVirtualFileSystem(tempDir);
+        ai.loomspan.internal.core.TestExecutionBindings.callWithSession(owner, () -> {
+            var stored = vfs.create(owner,"document.pdf",null,out -> out.write(1));
+            java.util.concurrent.CompletableFuture.runAsync(() -> ai.loomspan.internal.core.TestExecutionBindings.callWithSession(receiver, () -> {
+                assertThatThrownBy(() -> new DefaultMissionInputMaterializer(new DefaultRefResolver(vfs))
+                    .materialize(receiver,definition(),"read",Map.of("image",stored))).isInstanceOf(RuntimeException.class);
+                return null;
+            })).join();
+            return null;
+        });
+    }
+
     @TempDir
     Path tempDir;
 
@@ -67,7 +130,7 @@ class DefaultMissionInputMaterializerTest
     }
 
     @Test
-    void rejectsAttachmentWhenContentTypePolicyDoesNotMatch()
+    void deliversActualFilenameContentType()
     {
         ByteArrayResource text = new ByteArrayResource("not image".getBytes())
         {
@@ -78,18 +141,13 @@ class DefaultMissionInputMaterializerTest
             }
         };
 
-        assertThatThrownBy(() -> materializer(DataSize.ofMegabytes(1)).materialize(
-                ai.loomspan.internal.core.TestLoomspanSessions.create(8, "default:test-entry"),
-                definition(),
-                "Extract ticket",
-                Map.of("image", text)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("image")
-                .hasMessageContaining("image/jpeg");
+        assertThat(materializer(DataSize.ofMegabytes(1)).materialize(
+                ai.loomspan.internal.core.TestLoomspanSessions.create(8, "default:test-entry"), definition(), "Extract ticket", Map.of("image", text))
+                .attachments().getFirst().contentType()).isEqualTo("text/plain");
     }
 
     @Test
-    void rejectsImageAttachmentWhenFilenameAndBytesDoNotMatch()
+    void deliversWithoutSignaturePolicy()
     {
         ByteArrayResource textNamedJpeg = new ByteArrayResource("not really a jpeg".getBytes())
         {
@@ -100,14 +158,9 @@ class DefaultMissionInputMaterializerTest
             }
         };
 
-        assertThatThrownBy(() -> materializer(DataSize.ofMegabytes(1)).materialize(
-                ai.loomspan.internal.core.TestLoomspanSessions.create(8, "default:test-entry"),
-                definition(),
-                "Extract ticket",
-                Map.of("image", textNamedJpeg)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Attachment field '/image'")
-                .hasMessageContaining("content does not match declared image type 'image/jpeg'");
+        assertThat(materializer(DataSize.ofMegabytes(1)).materialize(
+                ai.loomspan.internal.core.TestLoomspanSessions.create(8, "default:test-entry"), definition(), "Extract ticket", Map.of("image", textNamedJpeg))
+                .attachments().getFirst().contentType()).isEqualTo("image/jpeg");
     }
 
     @Test
@@ -127,8 +180,8 @@ class DefaultMissionInputMaterializerTest
                 definition(),
                 "Extract ticket",
                 Map.of("image", streamResource)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("repeatable Resource");
+                .isInstanceOf(ai.loomspan.api.SkillInputValidationException.class)
+                .hasMessageContaining("Single-use");
     }
 
     @Test
@@ -181,7 +234,7 @@ class DefaultMissionInputMaterializerTest
 
         manifest.setInputSchema(ai.loomspan.internal.serialization.LoomspanJacksonCodecs.defaults().schemaTree().readTree("""
                 {"type":"object","required":["image"],"additionalProperties":false,"properties":{
-                  "image":{"type":"string","x-loomspan-attachment":{"media_type":"image","allowed_content_types":["image/jpeg"]}}}}
+                  "image":{"type":"string","x-loomspan-attachment":true}}}
                 """));
 
         return new YamlSkillDefinition(YamlSkillDefinition.Form.MODEL, "default",

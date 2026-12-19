@@ -9,7 +9,7 @@ import static ai.loomspan.internal.schema.StandardSchemaCompiler.*;
 import static ai.loomspan.internal.schema.StandardSchemaCompilerTest.*;
 
 class CanonicalSchemaTest {
-    static final String ATTACHMENT="{\"media_type\":\"image\",\"allowed_content_types\":[\"image/jpeg\"]}";
+    static final String ATTACHMENT="true";
     static String attached(String type) { return "{\"type\":"+type+",\"description\":\"keep\",\"minLength\":1,\"x-loomspan-attachment\":"+ATTACHMENT+"}"; }
     @Test void attachmentShapesAndProviderCopiesVisitOnlySchemaNodes() {
         for (String media:List.of("image","pdf","audio","video","file")) assertNotNull(compile(root(attached("\"string\"").replace("\"image\"","\""+media+"\"")),Role.INPUT));
@@ -37,7 +37,7 @@ class CanonicalSchemaTest {
         }
     }
     @Test void malformedAttachmentMetadataAndRolePlacementsFailLocally() {
-        for(String metadata:List.of("null","false","[]","{}","{\"media_type\":\"IMAGE\",\"allowed_content_types\":[\"image/jpeg\"]}","{\"media_type\":\"image\",\"allowed_content_types\":[]}","{\"media_type\":\"image\",\"allowed_content_types\":[\" \"]}","{\"media_type\":\"image\",\"allowed_content_types\":[1]}","{\"media_type\":\"image\",\"allowed_content_types\":null}","{\"media_type\":\"image\",\"allowed_content_types\":[\"x\"],\"extra\":true}")) assertThrows(DeclarationException.class,()->compile(root("{\"type\":\"string\",\"x-loomspan-attachment\":"+metadata+"}"),Role.INPUT),metadata);
+        for(String metadata:List.of("null","[]","{}","{\"media_type\":\"IMAGE\",\"allowed_content_types\":[\"image/jpeg\"]}","{\"media_type\":\"image\",\"allowed_content_types\":[]}","{\"media_type\":\"image\",\"allowed_content_types\":[\" \"]}","{\"media_type\":\"image\",\"allowed_content_types\":[1]}","{\"media_type\":\"image\",\"allowed_content_types\":null}","{\"media_type\":\"image\",\"allowed_content_types\":[\"x\"],\"extra\":true}")) assertThrows(DeclarationException.class,()->compile(root("{\"type\":\"string\",\"x-loomspan-attachment\":"+metadata+"}"),Role.INPUT),metadata);
         for(Role role:List.of(Role.OUTPUT,Role.PLANNING)) assertThrows(DeclarationException.class,()->compile(root(attached("\"string\"")),role));
         for(String type:List.of("object","array","integer","boolean")) assertThrows(DeclarationException.class,()->compile(root(attached("\""+type+"\"")),Role.INPUT));
     }

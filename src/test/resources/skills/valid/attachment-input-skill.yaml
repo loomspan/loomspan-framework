@@ -9,8 +9,5 @@ input_schema:
   properties:
     image:
       type: string
-      x-loomspan-attachment:
-        media_type: image
-        allowed_content_types:
-          - image/jpeg
+      x-loomspan-attachment: true
       description: Ticket image.

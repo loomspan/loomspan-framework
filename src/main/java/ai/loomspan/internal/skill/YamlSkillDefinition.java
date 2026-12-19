@@ -70,6 +70,14 @@ public final class YamlSkillDefinition
     private static final ObjectMapper COPY_MAPPER =
             ai.loomspan.internal.serialization.LoomspanJacksonCodecs.defaults().applicationConversion();
 
+    private static void rejectExecutorAttachments(tools.jackson.databind.JsonNode node, String path) {
+        if (node.path("x-loomspan-attachment").asBoolean(false))
+            throw new IllegalArgumentException("Executor input " + path + " cannot request x-loomspan-attachment; use x-loomspan-resource instead");
+        node.path("properties").propertyNames().forEach(name -> rejectExecutorAttachments(node.path("properties").get(name), path + "/properties/" + name.replace("~", "~0").replace("/", "~1")));
+        if (node.has("items")) rejectExecutorAttachments(node.get("items"), path + "/items");
+        if (node.path("additionalProperties").isObject()) rejectExecutorAttachments(node.get("additionalProperties"), path + "/additionalProperties");
+    }
+
     public YamlSkillDefinition(Form form, String namespace, Resource resource, YamlSkillManifest manifest,
             EffectiveSkillExecutionConfiguration executionConfiguration, EvidenceContract evidenceContract,
             YamlSkillSource source, List<AllowedSkillConstraint> allowedSkillConstraints)
@@ -95,6 +103,7 @@ public final class YamlSkillDefinition
         this.identity = new SkillIdentity(namespace, manifest.getName());
         this.outputFromIdentity = manifest.getOutputFrom() == null ? null
                 : SkillIdentity.parse(manifest.getOutputFrom().getSkill());
+        if (form == Form.EXECUTOR && hasDeclaredInputSchema()) rejectExecutorAttachments(inputSchema().tree(), "");
         this.preparedOutputBindings = compileOutputBindings();
     }
 

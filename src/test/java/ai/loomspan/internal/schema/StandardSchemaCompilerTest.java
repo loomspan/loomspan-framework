@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static ai.loomspan.internal.schema.StandardSchemaCompiler.*;
 
 class StandardSchemaCompilerTest {
+    @Test void acceptsBooleanAttachmentLeaves() {
+        assertNotNull(compile(root("{\"type\":[\"string\",\"null\"],\"x-loomspan-attachment\":true}"), Role.INPUT));
+    }
     @Test void acceptsAuthoredResourceStringLeaves() {
         var schema = compile("""
             {"type":"object","required":["x"],"properties":{"x":{"type":["string","null"],"x-loomspan-resource":true}}}
@@ -28,18 +31,19 @@ class StandardSchemaCompilerTest {
             assertThrows(DeclarationException.class, () -> COMPILER.compile(root("{\"type\":\"string\",\"x-loomspan-runtime-ref-capable\":true}"), Role.INPUT, origin));
         }
     }
-    @Test void rejectsMalformedMimeAmongValidDeclaredTypes() {
-        for (String mime : List.of("not-a-mime", "image/", "/jpeg")) {
-            var error = assertThrows(DeclarationException.class, () -> compile(root("{\"type\":\"string\",\"x-loomspan-attachment\":{\"media_type\":\"image\",\"allowed_content_types\":[\"image/jpeg\",\"" + mime + "\"]}}"), Role.INPUT));
-            assertEquals("/properties/x/x-loomspan-attachment/allowed_content_types/1", error.path());
-            assertTrue(error.getMessage().contains(mime));
+    @Test void attachmentBooleanTruthTableAndRetiredObjects() {
+        for (String attachment : List.of("true", "false")) for (String resource : List.of("true", "false")) {
+            String declaration = root("{\"type\":\"string\",\"x-loomspan-attachment\":" + attachment + ",\"x-loomspan-resource\":" + resource + "}");
+            if (attachment.equals("true") && resource.equals("true")) {
+                var error = assertThrows(DeclarationException.class, () -> compile(declaration, Role.INPUT));
+                assertEquals("/properties/x", error.path());
+                assertTrue(error.getMessage().contains("x-loomspan-resource"));
+                assertTrue(error.getMessage().contains("x-loomspan-attachment"));
+            } else assertNotNull(compile(declaration, Role.INPUT));
         }
-    }
-    @Test void acceptsParsedMimeWithoutRewritingDeclaration() {
-        for (String mime : List.of("image/jpeg", "IMAGE/JPEG", "ImAgE/JpEg", "application/pdf; profile=MixedCase")) {
-            var schema = compile(root("{\"type\":\"string\",\"x-loomspan-attachment\":{\"media_type\":\"file\",\"allowed_content_types\":[\"" + mime + "\"]}}"), Role.INPUT);
-            assertEquals(mime, schema.tree().at("/properties/x/x-loomspan-attachment/allowed_content_types/0").asText());
-        }
+        for (String bad : List.of("{}", "1", "null", "\"true\"", "{\"media_type\":\"file\",\"allowed_content_types\":[\"application/pdf\"]}"))
+            assertEquals("/properties/x/x-loomspan-attachment", assertThrows(DeclarationException.class,
+                () -> compile(root("{\"type\":\"string\",\"x-loomspan-attachment\":" + bad + "}"), Role.INPUT)).path());
     }
     static final StandardSchemaCompiler COMPILER = new StandardSchemaCompiler();
     static JsonNode json(String value) { return LoomspanJacksonCodecs.defaults().schemaTree().readTree(value); }

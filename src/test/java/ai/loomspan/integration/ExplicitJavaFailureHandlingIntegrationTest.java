@@ -179,7 +179,7 @@ class ExplicitJavaFailureHandlingIntegrationTest {
                   type: object
                   required: [image]
                   properties:
-                    image: {type: string, x-loomspan-attachment: {media_type: image, allowed_content_types: [image/jpeg]}}
+                    image: {type: string, x-loomspan-attachment: true}
                 """);
         var image = new org.springframework.core.io.ByteArrayResource(new byte[] {(byte) 0xff, (byte) 0xd8,
                 (byte) 0xff, 0x00, (byte) 0xd9}) {

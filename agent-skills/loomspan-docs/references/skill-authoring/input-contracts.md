@@ -217,3 +217,5 @@ references without content reads, then delivers its object unchanged. Resolve a
 selected transformed value with `invocation.resources().resolve(value)`.
 See [executor resource preparation](executor-skills.md#resource-input-preparation)
 for the complete receiving schema and transform example.
+
+Model inputs use x-loomspan-resource: true for reference-only forwarding and x-loomspan-attachment: true for model media. False behaves as omission. Marked host resources require repeatable streams; validation allocates no reference and reads no content. Authorized preparation supplies stable references to child bindings. See [standard schemas](standard-schemas.md#attachment-materialization-and-recorded-descriptors).

@@ -164,7 +164,9 @@ class OrdinaryFinalOutputRepairIntegrationTest {
     static ModelInteractionResult invoke(ChatClient client, ProviderConnectionRuntime runtime, String identity, CanonicalSchema schema, RenderedMissionInput input) {
         var binding = mock(ExecutionBinding.class);
         var branch = mock(PhysicalBranchContext.class);
-        when(binding.session()).thenReturn(mock(LoomspanSession.class));
+        var session = mock(LoomspanSession.class);
+        when(session.resourceLifetime()).thenReturn(new ai.loomspan.internal.vfs.ResourceInvocation());
+        when(binding.session()).thenReturn(session);
         when(binding.branch()).thenReturn(branch);
         when(branch.requireLeaf()).thenReturn(mock(ExecutionFrame.class));
         var mission = mock(MissionContext.class);
@@ -177,7 +179,7 @@ class OrdinaryFinalOutputRepairIntegrationTest {
     static RenderedMissionInput input(boolean attachment) {
         var attachments = attachment ? List.of(ai.loomspan.internal.runtime.attachment.OrdinaryAttachmentFixture.image(Base64.getDecoder().decode(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aY1EAAAAASUVORK5CYII="))) : List.<ai.loomspan.internal.runtime.attachment.LoomspanAttachment>of();
-        return new RenderedMissionInput("ORIGINAL_USER", attachments, Map.of());
+        return new RenderedMissionInput("ORIGINAL_USER", attachments, Map.of(), Map.of());
     }
     static void assertRepair(JsonNode body, AiDriver driver, String candidate) {
         assertThat(texts(body)).contains("ORIGINAL_SYSTEM", "ORIGINAL_USER", candidate);

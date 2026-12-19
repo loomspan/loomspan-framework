@@ -357,8 +357,12 @@ public class YamlSkillCatalog implements InitializingBean
         if (form == YamlSkillDefinition.Form.EXECUTOR)
         {
             validateOutputSchema(resource, manifest);
-            return new YamlSkillDefinition(form, namespace, resource, manifest, null,
-                    compileEvidenceContract(resource, manifest), source, List.of());
+            try {
+                return new YamlSkillDefinition(form, namespace, resource, manifest, null,
+                        compileEvidenceContract(resource, manifest), source, List.of());
+            } catch (IllegalArgumentException ex) {
+                throw invalidNamedSkill(resource, manifest, "input_schema", ex.getMessage());
+            }
         }
 
         if (!StringUtils.hasText(manifest.getModel()))

@@ -139,7 +139,7 @@ class ExecutorGenerationExecutionIntegrationTest {
             var infra1 = publish(reloader, "infra", List.of(leaf("same", "configured")), config("startup"), NamespaceVisibility.PUBLIC);
             assertThat(reloader.snapshot("infra").skill("same").orElseThrow().kind()).isEqualTo(SkillKind.JAVA);
             publish(reloader, "caller", List.of(new SkillDocument("leaf", leaf("leaf", "infra:configured").yaml()
-                            + "input_schema: {type: object, properties: {attachment: {type: string, x-loomspan-attachment: {media_type: file, allowed_content_types: [application/octet-stream]}}}, additionalProperties: true}\n"), leaf("empty", "infra:plain")),
+                            + "input_schema: {type: object, properties: {attachment: {type: string, x-loomspan-resource: true}}, additionalProperties: true}\n"), leaf("empty", "infra:plain")),
                     new ExecutionConfiguration("loomspan: {}"), NamespaceVisibility.PRIVATE);
             assertThat(bean.invocations).isEmpty();
             var principal = UsernamePasswordAuthenticationToken.authenticated("reader", "unused", List.of());
@@ -164,7 +164,7 @@ class ExecutorGenerationExecutionIntegrationTest {
                 assertThat(old.invoke().text()).isEqualTo("startup");
                 var invocation = bean.invocations.getLast();
                 assertThat(invocation.input()).containsEntry("value", "old");
-                assertThat(invocation.input().get("attachment")).isSameAs(resource);
+                assertThat(invocation.input().get("attachment")).isInstanceOf(ai.loomspan.api.SkillResource.class);
                 assertThat(invocation.skillConfig()).containsEntry("operation", "echo");
                 assertThat(invocation.executorConfig()).containsEntry("version", "startup").containsKey("literal.dot");
                 assertThat(invocation.skillName()).isEqualTo("caller:leaf");

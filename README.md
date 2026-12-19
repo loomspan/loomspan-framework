@@ -684,3 +684,13 @@ through maps, lists and arrays. Explicit schemas retain declared selection rules
 Evidence: `JavaResourceBindingTest`, `CallableResourceIntegrationTest`,
 `InvocationSkillResourcesTest`, `ExecutorResourceIntegrationTest`,
 `SharedJavaDiscoveryInvocationTest` and `LoomspanPublicSurfaceArchitectureTest`.
+
+Model input string leaves use `x-loomspan-resource: true` to forward a session
+reference without reading content or sending media. Repeatable host resources are
+registered during authorized execution and the resulting full reference is reused
+by planning and child bindings. Use `x-loomspan-attachment: true` when that model
+skill needs media. False behaves as omission; both flags cannot be true on one leaf.
+Executor inputs use the resource flag and reject attachment requests. Attachments
+retain managed MIME metadata or infer it from ordinary filenames, with octet-stream
+fallback, and obey the independent `loomspan.session.attachments.max-size` limit.
+See [schema and attachment contracts](agent-skills/loomspan-docs/references/skill-authoring/standard-schemas.md).

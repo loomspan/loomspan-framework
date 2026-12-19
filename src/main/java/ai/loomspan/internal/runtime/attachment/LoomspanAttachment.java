@@ -10,20 +10,16 @@ public record LoomspanAttachment(
         String fieldPath,
         String name,
         String contentType,
-        AttachmentMediaType mediaType,
         String source,
         Long sizeBytes,
         String sha256,
-        Map<String, Object> metadata,
         Resource resource)
 {
     public LoomspanAttachment
     {
         Objects.requireNonNull(fieldPath, "fieldPath must not be null");
         Objects.requireNonNull(contentType, "contentType must not be null");
-        Objects.requireNonNull(mediaType, "mediaType must not be null");
         Objects.requireNonNull(resource, "resource must not be null");
-        metadata = metadata == null ? Map.of() : ai.loomspan.internal.util.ImmutableContainers.copyMap(metadata);
     }
 
     public Map<String, Object> descriptor()
@@ -33,7 +29,6 @@ public record LoomspanAttachment(
         descriptor.put("fieldPath", fieldPath);
         descriptor.put("name", name);
         descriptor.put("contentType", contentType);
-        descriptor.put("mediaType", mediaType.name());
         descriptor.put("source", source);
         if (sizeBytes != null)
         {
@@ -42,10 +37,6 @@ public record LoomspanAttachment(
         if (sha256 != null && !sha256.isBlank())
         {
             descriptor.put("sha256", sha256);
-        }
-        if (!metadata.isEmpty())
-        {
-            descriptor.put("metadata", metadata);
         }
         return ai.loomspan.internal.util.ImmutableContainers.copyMap(descriptor);
     }

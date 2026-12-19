@@ -182,7 +182,7 @@ class OrdinaryFinalOutputRepairLifecycleTest {
             });
             try (var worker = Executors.newSingleThreadExecutor()) {
                 var result = worker.submit(() -> ExecutionBindingScope.supplyWith(invocation.binding, () -> actual.interaction.call(
-                        new ModelInteractionRequest("SYSTEM_BOUND", new RenderedMissionInput("CALL_bound", List.of(), Map.of()),
+                        new ModelInteractionRequest("SYSTEM_BOUND", new RenderedMissionInput("CALL_bound", List.of(), Map.of(), Map.of()),
                                 trace("bound"), List.of(), false, schema)).content()));
                 assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
                 source.put("source", "CHANGED_LATER");
@@ -252,7 +252,7 @@ class OrdinaryFinalOutputRepairLifecycleTest {
 
     private static String call(Fixture fixture, Invocation invocation, String id) {
         return ExecutionBindingScope.supplyWith(invocation.binding, () -> fixture.interaction.call(new ModelInteractionRequest(
-                "SYSTEM_" + id, new RenderedMissionInput("CALL_" + id, List.of(), Map.of()), trace(id), List.of(), false, null)).content());
+                "SYSTEM_" + id, new RenderedMissionInput("CALL_" + id, List.of(), Map.of(), Map.of()), trace(id), List.of(), false, null)).content());
     }
 
     private static ModelTraceContext trace(String id) {

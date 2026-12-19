@@ -14,6 +14,15 @@ class ExecutorDeclarationTests {
     private YamlSkillCatalog.CheckedDocuments check(String yaml) {
         return new YamlSkillCatalog(new LoomspanProperties()).checkedSupplied(List.of(new SkillDocument("executor-fixture.yml", yaml)), false);
     }
+    @Test void rejectsNestedAttachmentsEvenWithInputTransform() {
+        for (String transform : List.of("", "input_transform: {language: jslt, expression: '.'}\n")) {
+            var checked = check(BASE + transform + "input_schema: {type: object, properties: {files: {type: array, items: {type: string, x-loomspan-attachment: true}}}}\n");
+            assertThat(checked.issues()).isNotEmpty();
+            assertThat(checked.issues().toString()).contains("/properties/files/items", "x-loomspan-attachment", "x-loomspan-resource");
+            assertThat(check(BASE + transform + "input_schema: {type: object, properties: {file: {type: string, x-loomspan-attachment: false}}}\n").issues()).isEmpty();
+        }
+    }
+
     @Test void executorInputTransformLoads() {
         var checked = check(BASE + """
                 input_transform: {language: jslt, expression: '{"answer": .value}'}

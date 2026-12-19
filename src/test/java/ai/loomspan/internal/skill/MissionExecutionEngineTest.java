@@ -219,7 +219,7 @@ class MissionExecutionEngineTest {
             MissionChatClient chatClient = new MissionChatClient("mission complete");
             BoundCapability callback = ai.loomspan.testkit.TestBoundCapabilities.capability("default:allowed-visible-skill");
 
-            when(planningService.initializePlan(eq(session), eq("hello"), eq(null), any(YamlSkillDefinition.class), eq(chatClient), any()))
+            when(planningService.initializePlan(eq(session), eq("hello"), eq(Map.of()), any(YamlSkillDefinition.class), eq(chatClient), any()))
                     .thenAnswer(invocation -> {
                         stateService.storePlan(plan);
                         return java.util.Optional.of(plan);
@@ -248,7 +248,7 @@ class MissionExecutionEngineTest {
 
             assertThat(response).isEqualTo("mission complete");
             assertThat(chatClient.getSystemMessagesSeen()).containsExactly("Execute the mission using only the visible YAML tools when needed.");
-            verify(planningService, never()).initializePlan(eq(session), eq("hello"), eq(null), any(YamlSkillDefinition.class), eq(chatClient), any());
+            verify(planningService, never()).initializePlan(eq(session), eq("hello"), eq(Map.of()), any(YamlSkillDefinition.class), eq(chatClient), any());
         }
     }
 
@@ -415,7 +415,7 @@ class MissionExecutionEngineTest {
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("default:root-visible-skill")
                     .hasMessageContaining("openai/gpt-5")
-                    .hasMessageContaining("IMAGE/image/jpeg")
+                    .hasMessageContaining("image/jpeg")
                     .hasCauseInstanceOf(IllegalStateException.class)
                     .satisfies(failure -> {
                         assertThat(failure.getCause()).isSameAs(cause);
@@ -461,7 +461,7 @@ class MissionExecutionEngineTest {
     void invalidAttachmentsProduceNoSuccessfulMetadataAndNeverInvokePlannerOrModel() {
         var planner = mock(PlanningService.class);
         var state = new DefaultExecutionStateService(FIXED_CLOCK);
-        for (Object invalid : List.of("not-a-reference", new ByteArrayResource(new byte[]{1, 2, 3}))) {
+        for (Object invalid : List.of("not-a-reference", new org.springframework.core.io.InputStreamResource(new java.io.ByteArrayInputStream(new byte[]{1, 2, 3})))) {
             var session = TestLoomspanSessions.withId("attachments-invalid-" + invalid.getClass().getSimpleName(), "default:root-visible-skill", 3);
             var calls = new AtomicInteger();
             try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -470,7 +470,7 @@ class MissionExecutionEngineTest {
                                 new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
                 assertThatThrownBy(() -> executeMission(engine, session, attachmentDefinition(), "inspect",
                         Map.of("image", invalid), request -> { calls.incrementAndGet(); throw new AssertionError("model called"); },
-                        List.of(), true, null)).isInstanceOf(IllegalArgumentException.class);
+                        List.of(), true, null)).isInstanceOf(RuntimeException.class);
             }
             assertThat(calls).hasValue(0);
             assertThat(readRecords(session)).noneMatch(record -> record.recordType() == TraceRecordType.FRAME_METADATA_RECORDED);
@@ -486,8 +486,7 @@ class MissionExecutionEngineTest {
             var session = TestLoomspanSessions.withId("attachments-read-failure-" + unreadable + reference, "default:root-visible-skill", 3);
             var manifest = attachmentDefinition().manifest();
             manifest.setInputSchema(ai.loomspan.internal.serialization.LoomspanJacksonCodecs.defaults().schemaTree().readTree("""
-                    {"type":"object","properties":{"document":{"type":"string","x-loomspan-attachment":{
-                      "media_type":"pdf","allowed_content_types":["application/pdf"]}}},"required":["document"]}
+                    {"type":"object","properties":{"document":{"type":"string","x-loomspan-attachment":true}},"required":["document"]}
                     """));
             var definition = new YamlSkillDefinition(YamlSkillDefinition.Form.MODEL, "default", new ByteArrayResource(new byte[0]), manifest, EXECUTION_CONFIGURATION);
             var readFailure = new java.io.IOException("document stream cannot open");
@@ -537,8 +536,7 @@ class MissionExecutionEngineTest {
         var manifest = attachmentDefinition().manifest();
         manifest.setInputSchema(ai.loomspan.internal.serialization.LoomspanJacksonCodecs.defaults().schemaTree().readTree("""
                 {"type":"object","properties":{"files":{"type":"object","additionalProperties":{
-                  "type":"array","items":{"type":"string","x-loomspan-attachment":{
-                  "media_type":"image","allowed_content_types":["image/jpeg"]}}}}}}
+                  "type":"array","items":{"type":"string","x-loomspan-attachment":true}}}}}
                 """));
         var definition = new YamlSkillDefinition(YamlSkillDefinition.Form.MODEL, "default", new ByteArrayResource(new byte[0]), manifest, EXECUTION_CONFIGURATION);
         var direct = imageResource(null, "direct bytes");
@@ -954,8 +952,7 @@ class MissionExecutionEngineTest {
     private static tools.jackson.databind.JsonNode attachmentInputSchema() {
         return ai.loomspan.internal.serialization.LoomspanJacksonCodecs.defaults().schemaTree().readTree("""
                 {"type":"object","required":["image"],"additionalProperties":false,
-                 "properties":{"image":{"type":"string","x-loomspan-attachment":{
-                    "media_type":"image","allowed_content_types":["image/jpeg"]}}}}
+                 "properties":{"image":{"type":"string","x-loomspan-attachment":true}}}
                 """);
     }
 

@@ -2121,7 +2121,7 @@ class ConsoleTraceFixtureCorpusTest
                 stateService,
                 new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), executor, new NoOpSessionUsageService()),
                 (ignoredSession, ignoredDefinition, objective, ignoredInput) ->
-                            new RenderedMissionInput(objective, List.of(), Map.of()));
+                            new RenderedMissionInput(objective, List.of(), Map.of(), Map.of()));
 
             ai.loomspan.internal.model.ModelInteraction modelInteraction = request ->
                     {

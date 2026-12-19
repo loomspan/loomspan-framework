@@ -37,7 +37,7 @@ class InputReferenceTraversalTest {
         assertThatThrownBy(()->resolve(Map.of("file","ref://denied"),"{\"type\":\"object\",\"properties\":{\"file\":"+MARK+"}}",false,value->{throw new SecurityException("not authorized");})).isInstanceOf(SecurityException.class).hasMessage("not authorized");
     }
     @Test void attachmentMetadataRemainsASeparateReferenceSelection() {
-        String schema="{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"x-loomspan-attachment\":{\"media_type\":\"file\",\"allowed_content_types\":[\"text/plain\"]}},\"falseMarker\":{\"type\":\"string\",\"x-loomspan-resource\":false}}}";
+        String schema="{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"x-loomspan-attachment\":true},\"falseMarker\":{\"type\":\"string\",\"x-loomspan-resource\":false}}}";
         var result=(Map<?,?>)resolve(Map.of("file","ref://file","falseMarker","ref://literal"),schema,false,value->"resolved:"+value);
         assertThat(result.get("file")).isEqualTo("resolved:ref://file");assertThat(result.get("falseMarker")).isEqualTo("ref://literal");
     }

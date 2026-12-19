@@ -7,7 +7,7 @@ import java.util.Map;
 public final class OrdinaryAttachmentFixture {
     private OrdinaryAttachmentFixture() { }
     public static LoomspanAttachment image(byte[] bytes) {
-        return new LoomspanAttachment("/image", "fixture.png", "image/png", AttachmentMediaType.IMAGE,
-                "resource", (long) bytes.length, null, Map.of(), new ByteArrayResource(bytes));
+        return new LoomspanAttachment("/image", "fixture.png", "image/png",
+                "resource", (long) bytes.length, null, new ByteArrayResource(bytes));
     }
 }

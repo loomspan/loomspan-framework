@@ -417,3 +417,5 @@ handles automatically. An output-only transform preserves that behavior.
 
 Evidence: `ExecutorInputTransformIntegrationTest`, `ExecutorResourceIntegrationTest`,
 `SkillInputValidatorTest` and `InputReferenceTraversalTest`.
+
+Executor input schemas reject x-loomspan-attachment: true at every depth, including with input JSLT. Use x-loomspan-resource: true for resource inputs; executors receive no Framework model media. False attachment flags behave as omission.

@@ -1969,9 +1969,9 @@ class StepLoopMissionExecutionEngineTest {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var engine = engine(state, planning, executor, attachmentDefinition());
             assertThatThrownBy(() -> executeMission(engine, session, attachmentDefinition(), "inspect",
-                    Map.of("image", new ByteArrayResource(new byte[]{1, 2, 3})),
+                    Map.of("image", new org.springframework.core.io.InputStreamResource(new java.io.ByteArrayInputStream(new byte[]{1, 2, 3}))),
                     request -> { throw new AssertionError("invalid attachment must not invoke model"); }, List.of()))
-                    .isInstanceOf(IllegalArgumentException.class);
+                    .isInstanceOf(ai.loomspan.api.SkillInputValidationException.class);
         }
         assertThat(readRecords(session)).noneMatch(record -> record.recordType() == TraceRecordType.FRAME_METADATA_RECORDED);
         org.mockito.Mockito.verifyNoInteractions(planning);
@@ -1985,8 +1985,7 @@ class StepLoopMissionExecutionEngineTest {
             var session = TestLoomspanSessions.withId("step-document-read-failure-" + unreadable + reference, "default:root-visible-skill", 3);
             var manifest = attachmentDefinition().manifest();
             manifest.setInputSchema(LoomspanJacksonCodecs.defaults().schemaTree().readTree("""
-                    {"type":"object","properties":{"document":{"type":"string","x-loomspan-attachment":{
-                      "media_type":"pdf","allowed_content_types":["application/pdf"]}}},"required":["document"]}
+                    {"type":"object","properties":{"document":{"type":"string","x-loomspan-attachment":true}},"required":["document"]}
                     """));
             var definition = new YamlSkillDefinition(YamlSkillDefinition.Form.MODEL, "default", new ByteArrayResource(new byte[0]), manifest, EXECUTION_CONFIGURATION);
             var readFailure = new java.io.IOException("document stream cannot open");
@@ -2035,8 +2034,7 @@ class StepLoopMissionExecutionEngineTest {
         var manifest = attachmentDefinition().manifest();
         manifest.setInputSchema(LoomspanJacksonCodecs.defaults().schemaTree().readTree("""
                 {"type":"object","properties":{"files":{"type":"object","additionalProperties":{
-                  "type":"array","items":{"type":"string","x-loomspan-attachment":{
-                  "media_type":"image","allowed_content_types":["image/jpeg"]}}}}}}
+                  "type":"array","items":{"type":"string","x-loomspan-attachment":true}}}}}
                 """));
         var definition = new YamlSkillDefinition(YamlSkillDefinition.Form.MODEL, "default", new ByteArrayResource(new byte[0]), manifest, EXECUTION_CONFIGURATION);
         var direct = imageResource(null, "direct bytes");
@@ -3770,7 +3768,7 @@ class StepLoopMissionExecutionEngineTest {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var engine = new StepLoopMissionExecutionEngine(new InitializingPlanningService(state, singleTaskPlan()), state,
                     Duration.ofSeconds(5), executor, new NoOpSessionUsageService(),
-                    (sessionArg, definitionArg, objectiveArg, inputArg) -> new ai.loomspan.internal.runtime.attachment.RenderedMissionInput(objectiveArg, List.of(), Map.of()), new tools.jackson.databind.json.JsonMapper());
+                    (sessionArg, definitionArg, objectiveArg, inputArg) -> new ai.loomspan.internal.runtime.attachment.RenderedMissionInput(objectiveArg, List.of(), Map.of(), Map.of()), new tools.jackson.databind.json.JsonMapper());
             String result = executeMission(engine, TestLoomspanSessions.withId("exact-action", "default:test-entry", 3), definition(), model, List.of(callback));
             var exact = LoomspanJacksonCodecs.defaults().schemaTree();
             assertThat(exact.readTree(result)).isEqualTo(exact.readTree(object));
@@ -4061,8 +4059,7 @@ class StepLoopMissionExecutionEngineTest {
     private static tools.jackson.databind.JsonNode attachmentInputSchema() {
         return LoomspanJacksonCodecs.defaults().schemaTree().readTree("""
                 {"type":"object","required":["image"],"additionalProperties":false,
-                 "properties":{"image":{"type":"string","x-loomspan-attachment":{
-                    "media_type":"image","allowed_content_types":["image/jpeg"]}}}}
+                 "properties":{"image":{"type":"string","x-loomspan-attachment":true}}}
                 """);
     }
 

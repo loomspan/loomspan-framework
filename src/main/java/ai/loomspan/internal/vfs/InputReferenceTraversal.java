@@ -48,6 +48,6 @@ final class InputReferenceTraversal
             return Collections.unmodifiableList(result);
         }
         return generic || schema != null && (schema.path("x-loomspan-resource").asBoolean(false)
-                || schema.path("x-loomspan-attachment").isObject()) ? resolver.apply(value, path) : value;
+                || schema.path("x-loomspan-attachment").asBoolean(false)) ? resolver.apply(value, path) : value;
     }
 }

@@ -204,7 +204,7 @@ class SkillInputValidatorTest
 
     @Test void attachmentFirstPassRemainsSeparateAndNonConsuming() {
         var resource=new NoReadResource();var stream=new NoReadStream();
-        String leaf="{\"type\":[\"string\",\"null\"],\"x-loomspan-attachment\":{\"media_type\":\"file\",\"allowed_content_types\":[\"text/plain\"]}}";
+        String leaf="{\"type\":[\"string\",\"null\"],\"x-loomspan-attachment\":true}";
         var c=contract(root("{\"type\":\"array\",\"items\":"+leaf+",\"maxItems\":2}"));
         assertThat(validator.validate(input(Arrays.asList(resource,null)),c).valid()).isTrue();
         assertThat(validator.validate(input(List.of("ref://files/a")),c).valid()).isTrue();

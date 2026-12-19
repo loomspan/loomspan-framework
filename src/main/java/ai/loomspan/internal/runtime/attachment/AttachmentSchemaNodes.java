@@ -11,7 +11,7 @@ public final class AttachmentSchemaNodes
 
     public static boolean isAttachment(JsonNode schema)
     {
-        return schema != null && schema.path("x-loomspan-attachment").isObject();
+        return schema != null && schema.path("x-loomspan-attachment").asBoolean(false);
     }
 
     public static JsonNode property(JsonNode schema, String name)
@@ -40,10 +40,10 @@ public final class AttachmentSchemaNodes
                     {"type":"object","properties":{
                       "attachment":{"type":"boolean","enum":[true]},
                       "fieldPath":{"type":"string"},"name":{"type":["string","null"]},
-                      "contentType":{"type":"string"},"mediaType":{"type":"string"},
+                      "contentType":{"type":"string"},
                       "source":{"type":"string"},"sizeBytes":{"type":"integer","minimum":0},
-                      "sha256":{"type":"string"},"metadata":{"type":"object","additionalProperties":true}},
-                     "required":["attachment","fieldPath","name","contentType","mediaType","source"],
+                      "sha256":{"type":"string"}},
+                     "required":["attachment","fieldPath","name","contentType","source"],
                      "additionalProperties":false}
                     """);
             node.removeAll();

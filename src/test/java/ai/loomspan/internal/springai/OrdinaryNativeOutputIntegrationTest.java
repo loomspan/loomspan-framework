@@ -286,7 +286,7 @@ class OrdinaryNativeOutputIntegrationTest
 
     static ModelInteractionResult call(ChatClient client, ProviderConnectionRuntime runtime, String identity, CanonicalSchema schema)
     {
-        return call(client, runtime, identity, schema, new RenderedMissionInput("generate", List.of(), Map.of()));
+        return call(client, runtime, identity, schema, new RenderedMissionInput("generate", List.of(), Map.of(), Map.of()));
     }
 
     @ParameterizedTest @ValueSource(strings = {"gpt-6.1-terra", "claude-sonnet-5-5", "gemini-3.8-flash"})
@@ -299,7 +299,7 @@ class OrdinaryNativeOutputIntegrationTest
             var attachment = ai.loomspan.internal.runtime.attachment.OrdinaryAttachmentFixture.image(bytes);
             server.enqueue(text(runtime.driver(), "{\"name\":\"a\"}"));
             server.enqueue(text(runtime.driver(), "{\"name\":\"okay\"}"));
-            assertThat(call(client, runtime, identity, schema, new RenderedMissionInput("generate", List.of(attachment), Map.of())).content())
+            assertThat(call(client, runtime, identity, schema, new RenderedMissionInput("generate", List.of(attachment), Map.of(), Map.of())).content())
                     .isEqualTo("{\"name\":\"okay\"}");
             assertNative(request(server), runtime.driver(), identity, 2048, schema);
             assertNative(request(server), runtime.driver(), identity, 2048, schema);
@@ -311,6 +311,7 @@ class OrdinaryNativeOutputIntegrationTest
             RenderedMissionInput input)
     {
         var session = mock(LoomspanSession.class);
+        when(session.resourceLifetime()).thenReturn(new ai.loomspan.internal.vfs.ResourceInvocation());
         var frame = mock(ExecutionFrame.class);
         var branch = mock(PhysicalBranchContext.class);
         var binding = mock(ExecutionBinding.class);

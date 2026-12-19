@@ -552,7 +552,7 @@ public class DefaultPlanningService implements PlanningService
         {
             ModelInteractionResult result = modelInteraction.call(new ModelInteractionRequest(
                     planningPrompt,
-                    new RenderedMissionInput(planningUserMessage, List.of(), Map.of()),
+                    new RenderedMissionInput(planningUserMessage, List.of(), Map.of(), Map.of()),
                     modelTraceContext,
                     List.of(),
                     true, PlanningOutputContract.SCHEMA));

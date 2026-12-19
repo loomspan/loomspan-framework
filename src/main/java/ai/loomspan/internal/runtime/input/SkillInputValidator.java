@@ -55,7 +55,7 @@ public class SkillInputValidator
 
         private Object visit(Object value, JsonNode schema, String path)
         {
-            boolean attachment = schema != null && schema.path("x-loomspan-attachment").isObject();
+            boolean attachment = schema != null && schema.path("x-loomspan-attachment").asBoolean(false);
             boolean marked = schema != null && schema.path("x-loomspan-resource").isBoolean()
                     && schema.path("x-loomspan-resource").booleanValue() && !attachment;
             if (marked && value != null && !runtimeValue(value)) {
@@ -69,6 +69,7 @@ public class SkillInputValidator
             }
             if ((marked && runtimeValue(value)) || (attachment && value instanceof Resource))
             {
+                if (value instanceof Resource resource) ai.loomspan.internal.vfs.VirtualFileSystem.validateWrapping(resource, path);
                 adapted = true;
                 return null;
             }
@@ -111,8 +112,10 @@ public class SkillInputValidator
             if (marked || attachment)
             {
                 leafCheck(value, value, schema, path);
-                if (attachment && value instanceof String text && !text.matches("^ref://\\S+$"))
-                    issues.add(new SkillInputValidationIssue(path, "invalid_attachment", "Expected an exact ref:// reference or Resource.", value));
+                if (attachment && value instanceof String text) {
+                    try { ai.loomspan.internal.vfs.VfsRef.parse(text); }
+                    catch (IllegalArgumentException ex) { issues.add(new SkillInputValidationIssue(path, "invalid_attachment", ex.getMessage(), value)); }
+                }
             }
             return value;
         }
@@ -172,7 +175,7 @@ public class SkillInputValidator
     {
         if (!(schema instanceof ObjectNode object)) return;
         if (schema.path("x-loomspan-resource").asBoolean(false)
-                || schema.path("x-loomspan-attachment").isObject())
+                || schema.path("x-loomspan-attachment").asBoolean(false))
         {
             object.removeAll();
             return;

@@ -216,6 +216,7 @@ public class StepLoopMissionExecutionEngine implements MissionExecutionEngine
                 lifecycle.requireOpenForNewWork(capturedBinding);
                 sessionUsageService.recordMissionStart(session, skillName);
                 RenderedMissionInput renderedInput = missionInputMaterializer.materialize(session, definition, objective, missionInput);
+                capturedBinding.requireMission().captureInput(renderedInput.preparedInput());
                 if (!renderedInput.attachments().isEmpty())
                     executionStateService.recordAttachments(session, skillName, attachmentDescriptors(renderedInput));
 
@@ -934,7 +935,7 @@ public class StepLoopMissionExecutionEngine implements MissionExecutionEngine
 
                 String modelResponse = callModelForStep(
                         session, skillName, executionConfiguration, modelInteraction, effectivePrompt,
-                        new RenderedMissionInput(stepUserMessage, renderedInput.attachments(), renderedInput.traceSafeInput()),
+                        new RenderedMissionInput(stepUserMessage, renderedInput.attachments(), renderedInput.traceSafeInput(), renderedInput.preparedInput()),
                         stepNumber,
                         promptComposition.traceMetadata(),
                         trustedIdentity,
@@ -1494,7 +1495,7 @@ public class StepLoopMissionExecutionEngine implements MissionExecutionEngine
     @Nullable
     private Map<String, Object> planningInput(@Nullable Map<String, Object> originalInput, RenderedMissionInput renderedInput)
     {
-        return renderedInput.attachments().isEmpty() ? originalInput : renderedInput.traceSafeInput();
+        return renderedInput.traceSafeInput();
     }
 
 

@@ -339,7 +339,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
     { return Channels.newOutputStream(Files.newByteChannel(destination, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS))); }
     void deleteDestination(Path destination) throws IOException { Files.delete(destination); }
 
-    private static String mime(String explicit, String filename)
+    public static String mime(String explicit, String filename)
     {
         if (explicit != null)
         {

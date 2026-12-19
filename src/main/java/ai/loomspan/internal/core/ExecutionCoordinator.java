@@ -116,7 +116,8 @@ public class ExecutionCoordinator
         }
 
         MissionContext mission = new MissionContext(session, rootCapability.name(), UUID.randomUUID().toString(), parentMission);
-        mission.captureInput(missionInput == null ? Map.of() : missionInput);
+        if (definition == null || definition.form() == YamlSkillDefinition.Form.EXECUTOR)
+            mission.captureInput(missionInput == null ? Map.of() : missionInput);
         ExecutionBinding missionBinding = baseBinding.withTarget(rootCapability, mission);
         try
         {
@@ -526,15 +527,13 @@ public class ExecutionCoordinator
 
     private Object traceSafeNode(tools.jackson.databind.JsonNode schema, Object value, String path)
     {
-        if (value instanceof Resource || value instanceof java.io.InputStream || value instanceof byte[]) return traceSafeJavaInput(value);
-        if (schema == null || value == null)
-        {
-            return value;
-        }
+        if (schema == null) return traceSafeJavaInput(value);
+        if (value == null) return null;
         if (ai.loomspan.internal.runtime.attachment.AttachmentSchemaNodes.isAttachment(schema))
         {
             return attachmentPlaceholder(value, path, schema);
         }
+        if (value instanceof Resource || value instanceof java.io.InputStream || value instanceof byte[]) return traceSafeJavaInput(value);
         if (value instanceof Map<?, ?> map)
         {
             LinkedHashMap<String, Object> safe = new LinkedHashMap<>();
@@ -567,8 +566,6 @@ public class ExecutionCoordinator
         LinkedHashMap<String, Object> placeholder = new LinkedHashMap<>();
         placeholder.put("attachment", true);
         placeholder.put("fieldPath", path);
-        placeholder.put("mediaType", schema.path("x-loomspan-attachment").path("media_type").asText());
-        placeholder.put("allowedContentTypes", schema.path("x-loomspan-attachment").path("allowed_content_types"));
         if (value instanceof String text && text.matches("^ref://\\S+$"))
         {
             placeholder.put("source", text);

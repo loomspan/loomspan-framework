@@ -969,12 +969,12 @@ class ExecutionCoordinatorTest {
     @Test
     void recordsAttachmentMapsNullsUnnamedResourcesAndDistinctJsonPointersWithoutChangingInput() {
         var mapper = ai.loomspan.internal.serialization.LoomspanJacksonCodecs.defaults().schemaTree();
-        String leaf = "{\"type\":[\"string\",\"null\"],\"x-loomspan-attachment\":{\"media_type\":\"image\",\"allowed_content_types\":[\"image/jpeg\"]}}";
+        String leaf = "{\"type\":[\"string\",\"null\"],\"x-loomspan-attachment\":true}";
         var schema = mapper.readTree("""
                 {"type":"object","required":["image"],"additionalProperties":false,"properties":{
                   "image":LEAF,"a.b":LEAF,"a":{"type":"object","properties":{"b":LEAF}},
                   "files[0]":LEAF,"files":{"type":"array","items":LEAF},
-                  "a/b~c":LEAF,"":{"type":"string","x-loomspan-attachment":{"media_type":"image","allowed_content_types":["image/jpeg"]}},
+                  "a/b~c":LEAF,"":{"type":"string","x-loomspan-attachment":true},
                   "map":{"type":"object","properties":{"count":{"type":"integer"}},"additionalProperties":LEAF},
                   "nestedMap":{"type":"object","additionalProperties":{"type":"object","additionalProperties":LEAF}}
                 }}
@@ -1029,7 +1029,7 @@ class ExecutionCoordinatorTest {
         for (boolean nullable : List.of(false, true)) {
             var schema = ai.loomspan.internal.serialization.LoomspanJacksonCodecs.defaults().schemaTree().readTree("""
                     {"type":"object","required":["image"],"additionalProperties":false,"properties":{
-                    "image":{"type":TYPE,"x-loomspan-attachment":{"media_type":"image","allowed_content_types":["image/jpeg"]}}}}
+                    "image":{"type":TYPE,"x-loomspan-attachment":true}}}
                     """.replace("TYPE", nullable ? "[\"string\",\"null\"]" : "\"string\""));
             var rendered = new java.util.concurrent.atomic.AtomicReference<ai.loomspan.internal.runtime.attachment.RenderedMissionInput>();
             var coordinator = attachmentCoordinator(schema, (session, definition, objective, missionInput, model, tools, planning, authentication) -> {
@@ -1863,8 +1863,7 @@ class ExecutionCoordinatorTest {
         manifest.setPlanningMode(false);
         manifest.setInputSchema(ai.loomspan.internal.serialization.LoomspanJacksonCodecs.defaults().schemaTree().readTree("""
                 {"type":"object","required":["image"],"additionalProperties":false,
-                 "properties":{"image":{"type":"string","x-loomspan-attachment":{
-                    "media_type":"image","allowed_content_types":["image/jpeg"]}}}}
+                 "properties":{"image":{"type":"string","x-loomspan-attachment":true}}}
                 """));
         return manifest;
     }

@@ -146,16 +146,15 @@ deliverable, factually correct, or safe for an application operation.
 
 | Annotation | Placement and shape |
 | --- | --- |
-| `x-loomspan-attachment` | INPUT string leaf, including a nullable string; exact object fields `media_type` and `allowed_content_types` |
+| `x-loomspan-attachment` | INPUT string leaf, including a nullable string; boolean metadata on model inputs |
 | `x-loomspan-evidence` | One nonblank string on an immediate root model OUTPUT property only; executor schemas reject it during preparation |
 | `x-loomspan-resource` | Boolean on authored and generated INPUT string leaves, including nullable string leaves |
 
-An attachment's `media_type` MUST be one of `image`, `pdf`, `audio`, `video`,
-`file`. `allowed_content_types` MUST be a nonempty array of nonblank, syntactically
-valid MIME strings parsed by Spring's media MIME parser;
-unknown annotation fields are rejected. The annotation can occur on nested
-properties, string array items, properties under array-object items, and typed
-input map values. Surrounding standard constraints remain effective.
+Both input flags are booleans: true selects the leaf and false behaves as omission.
+They may occur on nested string properties, array items and typed map values,
+including nullable strings. Both flags cannot be true on one leaf. Executor input
+schemas reject attachment true, including when JSLT is present; use
+`x-loomspan-resource` to pass resources to executors.
 
 ```yaml
 input_schema:
@@ -163,14 +162,11 @@ input_schema:
   properties:
     document:
       type: [string, "null"]
-      x-loomspan-attachment:
-        media_type: pdf
-        allowed_content_types: [application/pdf]
+      x-loomspan-attachment: true
   additionalProperties: false
 ```
 
-Malformed MIME entries fail loading with their schema location and authored value.
-MIME syntax does not establish provider/model support. Evidence annotation
+Evidence annotation
 validation preserves the exact expression text and property name; it does not
 parse expression grammar or resolve child references. Read
 [evidence contracts](evidence-contracts.md) for expression semantics and the
@@ -232,19 +228,19 @@ declare attachments. Canonical inputs and provider schema copies are unchanged;
 an internal descriptor view and private descriptor schema validate materialized
 attachments without serializing Resources.
 
-Filename extensions supply MIME detection where recognized; otherwise one declared
-allowed MIME supplies the existing fallback. Missing filenames remain missing.
-Allowed-type comparisons use parsed MIME equality, including case-insensitive
-type/subtype, without changing authored parameter values. Image signatures are
-checked. Already-open stream Resources reject. One bounded read computes actual
-size and SHA-256 and enforces `loomspan.session.attachments.max-size` (20 MiB by
-default); it does not pre-read `contentLength()`. Unreadable and oversized resources
-fail with field location before planning/model work. Resource access boundaries
-remain in force; no automatic upload, conversion or provider fallback is implied.
+Managed resources use their recorded content type, including explicit MIME parameters.
+Ordinary Spring resources infer MIME from their filename with application/octet-stream
+as the fallback. Missing filenames remain missing. MIME describes content without
+validating its format; consumers own format policy. Provider failures surface normally.
+Single-use InputStreamResource subclasses and open resources reject before model work.
+One bounded read computes actual size and SHA-256 and enforces
+`loomspan.session.attachments.max-size` (20 MiB by default), independently of storage
+budgets. It does not pre-read contentLength. Unreadable and oversized resources fail
+with the field location before planning/model work.
 
 Descriptors carry `attachment`, `fieldPath`, available `name`, `contentType`,
-`mediaType`, `source`, actual `sizeBytes`, `sha256` and metadata. A direct Resource
-uses source `resource` without an invented reference/name. `fieldPath` is JSON
+`source`, actual `sizeBytes` and `sha256`. A direct Resource uses source `resource`
+without an invented reference/name. `fieldPath` is JSON
 Pointer: literal `a.b` is `/a.b`, nested `a` then `b` is `/a/b`, array item zero is
 `/files/0`, and `/` and `~` in keys escape as `~1` and `~0`. Descriptors contain no
 Resource handles or file contents. Planning receives descriptors; execution receives
@@ -374,3 +370,10 @@ A non-null marked JSON value must be a complete well-formed `ref://` string.
 Missing values and null follow ordinary requiredness and nullability. False markers
 select literal JSON values. Authorized executor preparation verifies availability
 even when JSLT drops a marked field. See [executor preparation](executor-skills.md#resource-input-preparation).
+
+Model resource-only inputs verify session availability before requests. Each marked
+repeatable host field is registered once without opening content, and the same full
+reference is used in planning, subsequent requests and child bindings. Caller input
+remains unchanged. Only a skill explicitly requesting attachments receives its media;
+parent reference-only requests remain reference-only. See DefaultMissionInputMaterializerTest,
+MissionExecutionEngineTest and StepLoopMissionExecutionEngineTest for local coverage.
