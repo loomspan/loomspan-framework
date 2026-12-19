@@ -146,9 +146,20 @@ and configured value.
 Only storage created by this backend is charged. Explicit copies charge their own
 bytes; reading or sharing an existing reference does not. Other engines and files
 left by prior processes do not contribute. Successful discard releases capacity
-once; failed deletion retains the unreclaimed bytes. Resource creation remains an
-internal Framework facility; automatic session-end resource cleanup and noncopying
-host registration are unavailable.
+once; failed deletion retains the unreclaimed bytes. Handles, readers and destinations
+belong to the current invocation and expire on return, failure or cancellation.
+Published content belongs to the session: another invocation resolves its own view
+without transferring the producer's authority. Creation never closes a caller-owned
+source stream.
+
+Session completion fences access immediately and requests one best-effort cleanup
+of owned files and directories. Already-admitted filesystem operations and delegate
+closure may delay reclamation; idle application callbacks do not. Close and deletion
+run independently of completion and shutdown. A failed terminal deletion is warned,
+remains charged to the engine, and is not retained for a later retry. Shared parents,
+unrelated content and other sessions are preserved. Hosts manage files left by a
+process crash. Resource creation remains an internal Framework facility; noncopying
+host registration is unavailable.
 
 Storage limits are independent of `loomspan.session.attachments.max-size`. A file
 larger than the attachment cap remains readable for ordinary consumption, while
@@ -158,3 +169,5 @@ Evidence: `LoomspanPropertiesTest#resourcePropertiesBindIndependently`,
 `LoomspanAutoConfigurationTests#configuredBackendIsSharedByConsumers`,
 `SessionResourceCapacityTest`, `LoomspanSessionRunner#executeAdmittedRoot` and
 `DefaultMissionInputMaterializerTest#storedContentCanExceedAttachmentMaximum`.
+Invocation expiry, idle callback versus active write reclamation, owned cleanup
+and failed terminal deletion are covered by `SessionResourceLifecycleTest`.

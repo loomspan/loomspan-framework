@@ -13,12 +13,12 @@ import static org.assertj.core.api.Assertions.*;
 class SessionResourceStorageTest
 {
     @TempDir Path root;
-    private final ai.loomspan.internal.core.LoomspanSession session = TestLoomspanSessions.withId("owned-session", "test.entry", 2);
+    private final ai.loomspan.internal.core.LoomspanSession session = TestLoomspanSessions.withId("owned-session", "default:entry", 2);
     private Path directory() { return root.resolve(session.entryNamespace()).resolve(session.getSessionId()); }
 
     @Test void encodingAndMetadataAndCallerOwnership() throws Exception
     {
-        var vfs = new SessionLocalVirtualFileSystem(root);
+        var vfs = new ScopedStorageFixture(root);
         AtomicBoolean closed = new AtomicBoolean();
         var source = new ByteArrayInputStream("abc".getBytes()) { @Override public void close() { closed.set(true); } };
         var resource = vfs.create(session, "résumé/April %.pdf", "text/plain;charset=UTF-8", source);
@@ -35,12 +35,12 @@ class SessionResourceStorageTest
         assertThatThrownBy(resource::getURI).isInstanceOf(IOException.class);
         assertThatThrownBy(() -> resource.createRelative("other")).isInstanceOf(IOException.class);
         assertThat(resource).isNotInstanceOf(org.springframework.core.io.WritableResource.class);
-        assertThat(vfs.resolve(session, resource.reference())).isSameAs(resource);
+        assertThat(vfs.resolve(session, resource.reference())).isNotSameAs(resource);
     }
 
     @Test void unnamedAndMimeValidation() throws Exception
     {
-        var vfs = new SessionLocalVirtualFileSystem(root);
+        var vfs = new ScopedStorageFixture(root);
         assertThatThrownBy(() -> vfs.create(session, "same.pdf", "text/*", out -> {})).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> vfs.create(session, "same.pdf", "garbage", out -> {})).isInstanceOf(IllegalArgumentException.class);
         assertThat(vfs.create(session, "same.pdf", null, out -> {}).contentType()).isEqualTo("application/pdf");
@@ -54,18 +54,18 @@ class SessionResourceStorageTest
 
     @Test void onlyPublishedRegistryEntriesResolveAndForeignDirectoryIsNotAdopted() throws Exception
     {
-        var vfs = new SessionLocalVirtualFileSystem(root);
+        var vfs = new ScopedStorageFixture(root);
         vfs.create(session, "published", null, out -> out.write(1));
         Files.writeString(directory().resolve("unregistered"), "secret");
         assertThatThrownBy(() -> vfs.resolve(session, "ref://unregistered")).isInstanceOf(IllegalArgumentException.class);
-        var foreign = new SessionLocalVirtualFileSystem(root);
+        var foreign = new ScopedStorageFixture(root);
         assertThatThrownBy(() -> foreign.create(session, "foreign", null, out -> {})).isInstanceOf(FileAlreadyExistsException.class);
         assertThat(Files.readString(directory().resolve("unregistered"))).isEqualTo("secret");
     }
 
     @Test void concurrentClaimAndPendingLookup() throws Exception
     {
-        var vfs = new SessionLocalVirtualFileSystem(root);
+        var vfs = new ScopedStorageFixture(root);
         var entered = new CountDownLatch(1); var release = new CountDownLatch(1);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor())
         {
@@ -89,7 +89,7 @@ class SessionResourceStorageTest
 
     @Test void callbackAndSourceFailureCleanUpForRetry() throws Exception
     {
-        var vfs = new SessionLocalVirtualFileSystem(root);
+        var vfs = new ScopedStorageFixture(root);
         IOException cause = new IOException("source failed");
         assertThatThrownBy(() -> vfs.create(session, "failed", null, out -> { out.write(1); throw cause; })).isSameAs(cause);
         assertThatThrownBy(() -> vfs.resolve(session, "ref://failed")).isInstanceOf(IllegalArgumentException.class);
@@ -102,7 +102,7 @@ class SessionResourceStorageTest
     {
         for (boolean closeFailure : new boolean[]{false, true})
         {
-            var vfs = new SessionLocalVirtualFileSystem(root.resolve(Boolean.toString(closeFailure)))
+            var vfs = new ScopedStorageFixture(root.resolve(Boolean.toString(closeFailure)))
             {
                 @Override OutputStream openDestination(Path path) throws IOException
                 {
@@ -123,7 +123,7 @@ class SessionResourceStorageTest
 
     @Test void failedDiscardRetainsClaimAndOriginalCause() throws Exception
     {
-        var vfs = new SessionLocalVirtualFileSystem(root) { @Override void deleteDestination(Path path) throws IOException { throw new IOException("delete failed"); } };
+        var vfs = new ScopedStorageFixture(root) { @Override void deleteDestination(Path path) throws IOException { throw new IOException("delete failed"); } };
         IOException failure = new IOException("producer failed");
         assertThatThrownBy(() -> vfs.create(session, "retained", null, out -> { throw failure; })).isSameAs(failure);
         assertThat(failure.getSuppressed()).hasSize(1);
@@ -134,7 +134,7 @@ class SessionResourceStorageTest
     @Test void swallowedWriteFailureRemainsPrimaryWhenCloseAlsoFails() throws Exception
     {
         IOException writeFailure = new IOException("write failed");
-        var vfs = new SessionLocalVirtualFileSystem(root)
+        var vfs = new ScopedStorageFixture(root)
         {
             @Override OutputStream openDestination(Path path) throws IOException
             {
@@ -153,7 +153,7 @@ class SessionResourceStorageTest
 
     @Test void replacedPublishedFileCannotOpen() throws Exception
     {
-        var vfs = new SessionLocalVirtualFileSystem(root);
+        var vfs = new ScopedStorageFixture(root);
         var published = vfs.create(session, "file", null, out -> out.write(1));
         Files.move(directory().resolve("file"), directory().resolve("old"));
         Files.writeString(directory().resolve("file"), "foreign");
@@ -163,10 +163,10 @@ class SessionResourceStorageTest
     @Test void emptyForeignDirectoryAndConcurrentInitialization() throws Exception
     {
         Files.createDirectories(directory());
-        var foreign = new SessionLocalVirtualFileSystem(root);
+        var foreign = new ScopedStorageFixture(root);
         assertThatThrownBy(() -> foreign.create(session, "file", null, out -> {})).isInstanceOf(FileAlreadyExistsException.class);
         try (var children = Files.list(directory())) { assertThat(children.findAny()).isEmpty(); }
-        var vfs = new SessionLocalVirtualFileSystem(root.resolve("fresh"));
+        var vfs = new ScopedStorageFixture(root.resolve("fresh"));
         try (var executor = Executors.newVirtualThreadPerTaskExecutor())
         {
             var start = new CountDownLatch(1);
@@ -189,11 +189,11 @@ class SessionResourceStorageTest
             if (!namespace) { Files.createDirectory(link); link = link.resolve(session.getSessionId()); }
             try { Files.createSymbolicLink(link, outside); }
             catch (IOException | UnsupportedOperationException | SecurityException ex) { Assumptions.abort("Platform cannot create links: " + ex); }
-            var vfs = new SessionLocalVirtualFileSystem(configured);
+            var vfs = new ScopedStorageFixture(configured);
             assertThatThrownBy(() -> vfs.create(session, "secret", null, out -> out.write(9))).isInstanceOf(IOException.class);
             assertThatThrownBy(() -> vfs.resolve(session, "ref://secret")).isInstanceOf(IllegalArgumentException.class);
         }
-        var vfs = new SessionLocalVirtualFileSystem(root.resolve("final"));
+        var vfs = new ScopedStorageFixture(root.resolve("final"));
         var published = vfs.create(session, "secret", null, out -> out.write(1));
         Path file = root.resolve("final").resolve(session.entryNamespace()).resolve(session.getSessionId()).resolve("secret");
         Files.delete(file); Files.createSymbolicLink(file, outside.resolve("secret"));
@@ -209,7 +209,7 @@ class SessionResourceStorageTest
         try { Files.createSymbolicLink(probe, outside); }
         catch (IOException | UnsupportedOperationException | SecurityException ex) { Assumptions.abort("Platform cannot create links: " + ex); }
         Files.delete(probe);
-        var vfs = new SessionLocalVirtualFileSystem(root.resolve("store"));
+        var vfs = new ScopedStorageFixture(root.resolve("store"));
         var resource = vfs.create(session, "nested/file", null, out -> out.write(1));
         Path owned = root.resolve("store").resolve(session.entryNamespace()).resolve(session.getSessionId());
         Files.move(owned.resolve("nested"), owned.resolve("old"));

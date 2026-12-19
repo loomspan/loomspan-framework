@@ -20,11 +20,53 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SkillMethodBeanPostProcessorTest {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final StaticListableBeanFactory beanFactory = new StaticListableBeanFactory();
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"return", "invoke-failure", "binding-failure"})
+    void managedBindingReadersExpireOnEveryExit(String mode, @org.junit.jupiter.api.io.TempDir java.nio.file.Path root) throws Exception
+    {
+        var registry = new DeclarationRegistry();
+        var bean = new ManagedStreamBean();
+        bean.fail = mode.equals("invoke-failure");
+        process(processor(registry), bean, "managedStream");
+        var session = TestLoomspanSessions.withId("binding-resources", "default:entry", 2);
+        var vfs = new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(root);
+        var opened = new java.util.concurrent.atomic.AtomicReference<InputStream>();
+        TestExecutionBindings.callWithSession(session, () -> {
+            var stored = vfs.create(session, "file", null, output -> output.write(1));
+            Resource input = new org.springframework.core.io.AbstractResource() {
+                @Override public String getDescription() { return "managed input"; }
+                @Override public InputStream getInputStream() throws IOException {
+                    var stream = stored.getInputStream(); opened.set(stream); return stream;
+                }
+            };
+            var arguments = Map.<String, Object>of("payload", input,
+                    "count", mode.equals("binding-failure") ? "invalid-integer" : 1);
+            var invoker = registry.getCapability("default:managed-stream").invoker();
+            if (mode.equals("return")) assertThat(invoker.invoke(arguments)).isEqualTo("result");
+            else assertThatThrownBy(() -> invoker.invoke(arguments)).isInstanceOf(RuntimeException.class);
+            assertThat(opened.get()).isNotNull();
+            assertThatThrownBy(opened.get()::read).isInstanceOf(IOException.class);
+            // Closing a binding reader does not expire the enclosing invocation's handle.
+            try (var independent = stored.getInputStream()) { assertThat(independent.read()).isEqualTo(1); }
+            return null;
+        });
+    }
+
+    static class ManagedStreamBean {
+        boolean fail;
+        @SkillMethod(name = "managed-stream", description = "Managed input")
+        String managed(InputStream payload, int count) {
+            if (fail) throw new IllegalStateException("invoke failure");
+            return "result";
+        }
+    }
 
     @Test
     void preservesExactStringResult() {

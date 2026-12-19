@@ -22,6 +22,28 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class MissionLifecycleTest
 {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void ancestorCancellationAndFrameworkCutoffRevokeExistingAndLateResourceScopes(boolean cutoff) throws Exception
+    {
+        ExecutionBinding parent = binding("resource-parent", null);
+        ExecutionBinding child = binding("resource-child", parent.requireMission());
+        ExecutionBindingScope.callWith(child, () -> {
+            var resources = ExecutionBindingScope.requireResources(child.session());
+            resources.requireActive();
+            if (cutoff) parent.requireMission().lifecycle().frameworkCutoff(System.nanoTime());
+            else parent.requireMission().lifecycle().beginCancellation(parent,
+                    new IllegalStateException("cancel"), () -> "resource-cancellation");
+            assertThatThrownBy(resources::requireActive).isInstanceOf(java.io.IOException.class);
+            return null;
+        });
+        ExecutionBindingScope.callWith(child, () -> {
+            assertThatThrownBy(ExecutionBindingScope.requireResources(child.session())::requireActive)
+                    .isInstanceOf(java.io.IOException.class);
+            return null;
+        });
+    }
+
     @Test
     void physicalCompletionWaitsForEveryStartedParallelTask()
     {
@@ -29,6 +51,7 @@ class MissionLifecycleTest
         MissionLifecycle lifecycle = binding.requireMission().lifecycle();
         AtomicInteger completions = new AtomicInteger();
         lifecycle.onPhysicalCompletion(completions::incrementAndGet);
+        new ai.loomspan.internal.vfs.ResourceInvocation(lifecycle.resourceAuthorities());
         List<MissionLifecycle.AdmittedTask> tasks = lifecycle.admitUnit(binding,
                 List.of(assignment("first", 1), assignment("second", 2)), () -> { });
         assertThat(lifecycle.taskStarted(tasks.get(0), binding)).isTrue();

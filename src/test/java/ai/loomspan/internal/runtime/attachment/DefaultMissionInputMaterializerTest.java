@@ -27,6 +27,7 @@ class DefaultMissionInputMaterializerTest
 {
  @Test void storedContentCanExceedAttachmentMaximum() throws Exception {
   var session=ai.loomspan.internal.core.TestLoomspanSessions.create(8,"default:test-entry");
+  ai.loomspan.internal.core.TestExecutionBindings.callWithSession(session, () -> {
   var vfs=new SessionLocalVirtualFileSystem(tempDir,0,0,jpegBytes().length,1);
   var stored=vfs.create(session,"image.jpg",null,out -> out.write(jpegBytes()));
   try(var input=stored.getInputStream()) { assertThat(input.readAllBytes()).isEqualTo(jpegBytes()); }
@@ -34,6 +35,8 @@ class DefaultMissionInputMaterializerTest
   assertThatThrownBy(() -> materializer.materialize(session,definition(),"read",Map.of("image",stored.reference())))
    .isInstanceOf(IllegalArgumentException.class);
   try(var input=stored.getInputStream()) { assertThat(input.readAllBytes()).isEqualTo(jpegBytes()); }
+  return null;
+  });
  }
 
     @TempDir
@@ -43,6 +46,7 @@ class DefaultMissionInputMaterializerTest
     void materializesRefAttachmentToDescriptorAndResource() throws Exception
     {
         LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.create(8, "default:test-entry");
+        ai.loomspan.internal.core.TestExecutionBindings.callWithSession(session, () -> {
         SessionLocalVirtualFileSystem vfs = new SessionLocalVirtualFileSystem(tempDir);
         var stored = vfs.create(session, "forms/ticket %.jpg", null, out -> out.write(jpegBytes()));
         DefaultMissionInputMaterializer materializer = new DefaultMissionInputMaterializer(new DefaultRefResolver(vfs), new SkillInputContractResolver(), DataSize.ofMegabytes(1));
@@ -54,10 +58,12 @@ class DefaultMissionInputMaterializerTest
                 Map.of("image", stored.reference()));
 
         assertThat(rendered.attachments()).hasSize(1);
-        assertThat(rendered.attachments().get(0).resource()).isSameAs(stored);
+        assertThat(rendered.attachments().get(0).resource()).isNotSameAs(stored);
         assertThat(rendered.traceSafeInput().get("image")).isInstanceOf(Map.class);
         assertThat(rendered.userText()).contains("\"attachment\" : true", "\"contentType\" : \"image/jpeg\"");
         assertThat(rendered.userText()).doesNotContain("image-bytes");
+        return null;
+        });
     }
 
     @Test

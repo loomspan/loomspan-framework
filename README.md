@@ -300,6 +300,11 @@ omitted or zero limit is independently unlimited. Byte limits accept Spring Data
 units. Storage is reserved before writes, including concurrent producers, and empty
 files consume slots. See [resource storage budgets](agent-skills/loomspan-docs/references/skill-authoring/execution-limits.md#resource-storage-budgets)
 for host YAML defaults, finite examples, cleanup accounting and attachment independence.
+Resource handles and readers expire with their invocation or cancellation; published
+content remains available to other invocations in the same session. Session completion
+requests one best-effort cleanup of owned content. Physical close and deletion run
+asynchronously, retain capacity until reclamation, and never extend completion or
+shutdown. Hosts manage leftovers from process crashes.
 
 Startup accepts the same markers in effective connections, namespace executor settings and configured executor-backed skill `config`. Spring profile, import and property-source precedence select effective settings before lookup. Connections inherit individual fields and the winning executor section replaces lower sections. Each distinct name uses one normal Environment lookup across these consumers. Inactive and overridden markers cause zero lookups. Authored `${...}` and returned strings remain literal in these selected subtrees. Native typed conversion and provider validation run before clients are built, and startup generations capture the resolved maps. See the [connection guide](agent-skills/loomspan-docs/references/skill-authoring/model-selection-and-connections.md).
 

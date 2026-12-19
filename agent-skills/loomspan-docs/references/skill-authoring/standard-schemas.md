@@ -195,7 +195,12 @@ backslashes and dot components fail rather than being repaired.
 Only completed resources registered in the current session resolve. An existing
 file alone grants no access. Cross-namespace children share their entry session's
 registration. Resolved resources expose independent read-only streams and recorded
-metadata, without physical file, URL, URI or relative-path access. Creation remains
+metadata, without physical file, URL, URI or relative-path access. Each resolved view
+and its readers expire with their invocation or cancellation. Producer expiry leaves
+published bytes available to other live invocations in the same session. Session
+completion fences access and requests asynchronous owned cleanup; see
+[resource storage budgets](execution-limits.md#resource-storage-budgets) for capacity
+retention and host management of crash leftovers. Creation remains
 an internal runtime operation; there is no supported application-facing resource
 creation API. `VfsRefTest`, `SessionResourceStorageTest`, `VirtualFileSystemTest`
 and `DefaultMissionInputMaterializerTest` cover identity and local resolution.

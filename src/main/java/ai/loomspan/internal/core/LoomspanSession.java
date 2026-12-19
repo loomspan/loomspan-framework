@@ -35,6 +35,11 @@ import tools.jackson.databind.ObjectMapper;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public final class LoomspanSession
 {
+    @JsonIgnore
+    private final ai.loomspan.internal.vfs.ResourceInvocation resourceLifetime = new ai.loomspan.internal.vfs.ResourceInvocation();
+
+    public ai.loomspan.internal.vfs.ResourceInvocation resourceLifetime() { return resourceLifetime; }
+
     private final String sessionId;
     @JsonIgnore
     private final String entrySkill;

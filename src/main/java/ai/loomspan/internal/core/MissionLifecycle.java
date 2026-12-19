@@ -35,7 +35,12 @@ public final class MissionLifecycle
     private final ReentrantLock lock = new ReentrantLock();
     private final Condition changed = lock.newCondition();
     private final List<AdmittedTask> admitted = new ArrayList<>();
-    private State state = State.OPEN;
+    private volatile State state = State.OPEN;
+    private final ai.loomspan.internal.vfs.ResourceInvocation resourceAuthority = new ai.loomspan.internal.vfs.ResourceInvocation();
+
+    public List<ai.loomspan.internal.vfs.ResourceInvocation> resourceAuthorities()
+    { return ancestry(mission).stream().map(owner -> owner.resourceAuthority).toList(); }
+
     private final AtomicReference<Throwable> primaryCause = new AtomicReference<>();
     private volatile @Nullable String primaryFailureId;
     private long deadlineNanos = Long.MAX_VALUE;
@@ -323,6 +328,7 @@ public final class MissionLifecycle
             primary = runWithAncestry(binding, true, () -> {
                 if (state == State.OPEN)
                 {
+                    resourceAuthority.close();
                     if (!primaryCause.compareAndSet(null, cause))
                     {
                         return currentPrimaryCancellation();
@@ -555,6 +561,7 @@ public final class MissionLifecycle
 
     void frameworkCutoff(long sharedDeadlineNanos)
     {
+        resourceAuthority.close();
         frameworkDeadlineNanos = sharedDeadlineNanos;
         FrameworkShutdownException candidate = new FrameworkShutdownException();
         frameworkCause.compareAndSet(null, candidate);
@@ -589,6 +596,7 @@ public final class MissionLifecycle
     private Cutoff closeLocked()
     {
         if (cutoff != null) return cutoff;
+        resourceAuthority.close();
         state = State.CLOSED;
         List<CutoffTask> tasks = admitted.stream()
                 .map(task -> {

@@ -8,8 +8,8 @@ import static org.assertj.core.api.Assertions.*;
 class SessionResourceCapacityTest {
  @TempDir Path root;
  @Test void caughtCapacityFailureStillPreventsPublication() throws Exception {
-  var session=TestLoomspanSessions.withId("capacity","test.entry",2);
-  var vfs=new SessionLocalVirtualFileSystem(root,3,0,0,0);
+  var session=TestLoomspanSessions.withId("capacity","default:entry",2);
+  var vfs=new ScopedStorageFixture(root,3,0,0,0);
   assertThatThrownBy(() -> vfs.create(session,"bad",null,out -> {
    out.write(new byte[3]);try {out.write(1);} catch(IOException ignored) {}
   })).isInstanceOf(IOException.class).hasMessageContaining("loomspan.resources.max-resource-size").hasMessageContaining("3");
@@ -19,13 +19,13 @@ class SessionResourceCapacityTest {
  }
 
  private ai.loomspan.internal.core.LoomspanSession session(String id) {
-  return TestLoomspanSessions.withId(id,"test.entry",2);
+  return TestLoomspanSessions.withId(id,"default:entry",2);
  }
  @org.junit.jupiter.params.ParameterizedTest
  @org.junit.jupiter.params.provider.ValueSource(ints={0,1,2})
  void limitsAreInclusiveAndIndependent(int dimension) throws Exception {
   long[] limits={0,0,0};limits[dimension]=3;
-  var vfs=new SessionLocalVirtualFileSystem(root,limits[0],limits[1],limits[2],0);
+  var vfs=new ScopedStorageFixture(root,limits[0],limits[1],limits[2],0);
   var session=session("inclusive");
   var stored=vfs.create(session,"exact",null,new ByteArrayInputStream(new byte[3]));
   assertThat(stored.contentLength()).isEqualTo(3);
@@ -37,7 +37,7 @@ class SessionResourceCapacityTest {
   assertThat(vfs.create(session,"again",null,out -> out.write(new byte[3])).contentLength()).isEqualTo(3);
  }
  @Test void emptyFilesConsumeSlotsAndCopiesConsumeBytes() throws Exception {
-  var vfs=new SessionLocalVirtualFileSystem(root,0,3,0,2);var session=session("slots");
+  var vfs=new ScopedStorageFixture(root,0,3,0,2);var session=session("slots");
   var stored=vfs.create(session,"first",null,out -> out.write(new byte[3]));
   vfs.create(session,"empty",null,out -> {});
   assertThatThrownBy(() -> vfs.create(session,"extra",null,out -> {})).hasMessageContaining("max-resources-per-session");
@@ -48,7 +48,7 @@ class SessionResourceCapacityTest {
   assertThat(stored.contentLength()).isEqualTo(3);
  }
  @Test void activeWritersShareSessionAndEngineCapacity() throws Exception {
-  var vfs=new SessionLocalVirtualFileSystem(root,0,3,4,2);var session=session("active");
+  var vfs=new ScopedStorageFixture(root,0,3,4,2);var session=session("active");
   var ready=new java.util.concurrent.CountDownLatch(1);var finish=new java.util.concurrent.CountDownLatch(1);
   try(var executor=java.util.concurrent.Executors.newSingleThreadExecutor()) {
    var first=executor.submit(() -> vfs.create(session,"first",null,out -> {
@@ -71,7 +71,10 @@ class SessionResourceCapacityTest {
  }
  @Test void partialWriteAndFailedDeleteRetainMeasuredCapacity() throws Exception {
   var fail=new java.util.concurrent.atomic.AtomicBoolean(true);
-  var vfs=new SessionLocalVirtualFileSystem(root,0,0,3,0) {
+  var badDeletes=new java.util.concurrent.atomic.AtomicInteger();
+  var terminal=new java.util.concurrent.CountDownLatch(1);
+  var vfs=new ScopedStorageFixture(root,0,0,3,0) {
+   @Override void cleanupCompleted() {terminal.countDown();}
    @Override OutputStream openDestination(Path path) throws IOException {
     var delegate=super.openDestination(path);
     if(!path.getFileName().toString().equals("bad")) return delegate;
@@ -79,7 +82,10 @@ class SessionResourceCapacityTest {
      @Override public void write(byte[] bytes,int off,int len) throws IOException {out.write(bytes,off,1);throw new IOException("partial");}
     };
    }
-   @Override void deleteDestination(Path path) throws IOException {if(fail.get())throw new IOException("delete");super.deleteDestination(path);}
+   @Override void deleteDestination(Path path) throws IOException {
+    if(path.getFileName().toString().equals("bad"))badDeletes.incrementAndGet();
+    if(fail.get())throw new IOException("delete");super.deleteDestination(path);
+   }
   };
   var first=session("partial");
   assertThatThrownBy(() -> vfs.create(first,"bad",null,out -> out.write(new byte[3])))
@@ -88,8 +94,11 @@ class SessionResourceCapacityTest {
   vfs.create(second,"ok",null,out -> out.write(new byte[2]));
   assertThatThrownBy(() -> vfs.create(second,"full",null,out -> out.write(1))).hasMessageContaining("max-engine-size");
   fail.set(false);vfs.discard(first,"bad");vfs.discard(first,"bad");
-  vfs.create(second,"reclaimed",null,out -> out.write(1));
+  assertThatThrownBy(() -> vfs.create(second,"reclaimed",null,out -> out.write(1))).hasMessageContaining("max-engine-size");
   assertThatThrownBy(() -> vfs.create(second,"still-full",null,out -> out.write(1))).hasMessageContaining("max-engine-size");
+  first.resourceLifetime().close();
+  assertThat(terminal.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+  assertThat(badDeletes).hasValue(1);
  }
  @Test void overflowCannotBypassLimits() throws Exception {
   var ledger=new CapacityLedger(0,0,0,0);var balance=new CapacityLedger.Balance();var receipt=ledger.claim(balance);
@@ -100,7 +109,7 @@ class SessionResourceCapacityTest {
   assertThat(balance.bytes).isEqualTo(Long.MAX_VALUE);assertThat(balance.slots).isEqualTo(1);
  }
  @Test void independentEnginesDoNotAdoptOrChargeExistingStorage() throws Exception {
-  var first=new SessionLocalVirtualFileSystem(root,0,0,2,0);var second=new SessionLocalVirtualFileSystem(root,0,0,2,0);
+  var first=new ScopedStorageFixture(root,0,0,2,0);var second=new ScopedStorageFixture(root,0,0,2,0);
   first.create(session("one"),"file",null,out -> out.write(new byte[2]));
   second.create(session("two"),"file",null,out -> out.write(new byte[2]));
  }
@@ -108,7 +117,7 @@ class SessionResourceCapacityTest {
  @org.junit.jupiter.params.ParameterizedTest
  @org.junit.jupiter.params.provider.ValueSource(strings={"callback","source","flush","close"})
  void cleanupRestoresFailedWriteReservations(String mode) throws Exception {
-  var vfs=new SessionLocalVirtualFileSystem(root,0,3,3,1) {
+  var vfs=new ScopedStorageFixture(root,0,3,3,1) {
    @Override OutputStream openDestination(Path path) throws IOException {
     var raw=super.openDestination(path);
     if(!path.getFileName().toString().equals("bad"))return raw;
@@ -138,7 +147,7 @@ class SessionResourceCapacityTest {
  }
  @Test void pendingDeleteStaysChargedWithoutHoldingAccountingLock() throws Exception {
   var deleting=new java.util.concurrent.CountDownLatch(1);var finish=new java.util.concurrent.CountDownLatch(1);
-  var vfs=new SessionLocalVirtualFileSystem(root,0,0,3,0) {
+  var vfs=new ScopedStorageFixture(root,0,0,3,0) {
    @Override void deleteDestination(Path path) throws IOException {
     if(path.getFileName().toString().equals("first")) {
      deleting.countDown();try {if(!finish.await(10,java.util.concurrent.TimeUnit.SECONDS))throw new IOException("timeout");}
@@ -162,7 +171,7 @@ class SessionResourceCapacityTest {
  }
 
  @Test void activeEmptyWriterReservesItsSlot() throws Exception {
-  var vfs=new SessionLocalVirtualFileSystem(root,0,0,0,1);var current=session("slot-active");
+  var vfs=new ScopedStorageFixture(root,0,0,0,1);var current=session("slot-active");
   vfs.create(current,"first",null,out -> {
    assertThatThrownBy(() -> vfs.create(current,"second",null,other -> {})).hasMessageContaining("max-resources-per-session");
    out.write(new byte[0]);

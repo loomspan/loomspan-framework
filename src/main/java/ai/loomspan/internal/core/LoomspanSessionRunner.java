@@ -427,6 +427,7 @@ public class LoomspanSessionRunner
 
     private void completeSession(LoomspanSession session, @Nullable Throwable failure)
     {
+        session.resourceLifetime().close();
         RuntimeException cleanupFailure = null;
 
         try

@@ -43,6 +43,72 @@ import static org.mockito.ArgumentMatchers.any;
 
 class FrameworkShutdownIntegrationTest
 {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
+    void resourceWritesHonorGraceAndBlockedCallbacksCannotExtendCutoff(boolean finishDuringGrace,
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception
+    {
+        var context = new AnnotationConfigApplicationContext();
+        var executor = Executors.newVirtualThreadPerTaskExecutor();
+        var lifecycle = new FrameworkExecutionLifecycle(context,
+                finishDuringGrace ? Duration.ofSeconds(2) : Duration.ofMillis(50), executor);
+        var root = lifecycle.admitRoot();
+        assertThat(root.claimExecution()).isTrue();
+        var session = TestLoomspanSessions.withId("resource-shutdown", "default:entry", 3);
+        session.attachAdmittedRoot(root);
+        var binding = TestExecutionBindings.missionBinding(session);
+        var vfs = new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(directory);
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var finished = new java.util.concurrent.CountDownLatch(1);
+        var reader = new java.util.concurrent.atomic.AtomicReference<java.io.InputStream>();
+        var writer = new java.util.concurrent.atomic.AtomicReference<java.io.OutputStream>();
+        var workerFailure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+        Thread worker = Thread.startVirtualThread(() -> {
+            try {
+                ExecutionBindingScope.callWith(binding, () -> {
+                    reader.set(vfs.create(session, "published", null, output -> output.write(1)).getInputStream());
+                    ai.loomspan.internal.vfs.ResourceWriter callback = output -> {
+                        writer.set(output); entered.countDown();
+                        boolean done = false;
+                        while (!done) try { done = release.await(5, TimeUnit.SECONDS); }
+                        catch (InterruptedException ignored) { /* Deliberately uncooperative caller. */ }
+                        output.write(2);
+                    };
+                    if (finishDuringGrace) vfs.create(session, "pending", null, callback);
+                    else assertThatThrownBy(() -> vfs.create(session, "pending", null, callback))
+                            .isInstanceOf(java.io.IOException.class);
+                    return null;
+                });
+            } catch (Throwable failure) { workerFailure.set(failure); }
+            finally { binding.requireMission().lifecycle().closeNow(); root.completeExecution(); finished.countDown(); }
+        });
+        try {
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            if (finishDuringGrace) {
+                Thread stopper = Thread.startVirtualThread(lifecycle::stop);
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
+                while (lifecycle.deadlineNanos() == Long.MAX_VALUE && System.nanoTime() < deadline) Thread.onSpinWait();
+                assertThat(lifecycle.deadlineNanos()).isNotEqualTo(Long.MAX_VALUE);
+                release.countDown();
+                stopper.join(Duration.ofSeconds(5));
+                assertThat(stopper.isAlive()).isFalse();
+                assertThat(directory.resolve(session.entryNamespace()).resolve(session.getSessionId()).resolve("pending")).exists();
+            } else {
+                lifecycle.stop();
+                assertThat(finished.getCount()).isEqualTo(1);
+                assertThatThrownBy(reader.get()::read).isInstanceOf(java.io.IOException.class);
+                assertThatThrownBy(() -> writer.get().write(3)).isInstanceOf(java.io.IOException.class);
+            }
+        } finally { release.countDown(); }
+        assertThat(finished.await(5, TimeUnit.SECONDS)).isTrue();
+        worker.join(Duration.ofSeconds(5));
+        assertThat(workerFailure.get()).isNull();
+        lifecycle.destroy();
+        context.close();
+    }
+
     @Test
     @Timeout(value = 2, unit = TimeUnit.SECONDS)
     void handedOffInvocationStartsAfterFrameworkCloseWithoutReacquiringAdmission() throws Exception
