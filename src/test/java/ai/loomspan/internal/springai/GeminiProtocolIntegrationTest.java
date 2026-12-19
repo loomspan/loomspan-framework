@@ -15,8 +15,6 @@ import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
@@ -50,7 +48,7 @@ class GeminiProtocolIntegrationTest
             {
                 enqueue(server);
                 client.prompt("fixture").options(defaults.mutate().outputSchema(schema)).call().content();
-                JsonNode body = request(server, "options-" + cap + "-" + (schema.equals(SIMPLE_A) ? "a" : "b"));
+                JsonNode body = request(server);
                 assertSelected(body, cap);
                 assertThat(body.at("/generationConfig/responseJsonSchema")).isEqualTo(JSON.readTree(schema));
                 if (first == null) first = body.at("/generationConfig/responseJsonSchema");
@@ -58,7 +56,7 @@ class GeminiProtocolIntegrationTest
             }
             enqueue(server);
             client.prompt("format-free").call().content();
-            JsonNode body = request(server, "options-" + cap + "-unformatted");
+            JsonNode body = request(server);
             assertSelected(body, cap);
             assertThat(body.at("/generationConfig/responseJsonSchema").isMissingNode()).isTrue();
             assertThat(defaults.getResponseSchema()).isNull();
@@ -78,7 +76,7 @@ class GeminiProtocolIntegrationTest
                 var client = ChatClient.builder(model).defaultOptions(defaults.mutate()).build();
                 enqueue(server);
                 client.prompt("fixture").call().content();
-                JsonNode body = request(server, "target-" + server.getRequestCount());
+                JsonNode body = request(server);
                 assertThat(body.at("/generationConfig/maxOutputTokens").asInt()).isEqualTo(2048);
                 if (id.equals("gemini-3.8-flash"))
                 {
@@ -125,20 +123,11 @@ class GeminiProtocolIntegrationTest
         server.enqueue(new MockResponse().setHeader("Content-Type", "application/json").setBody(RESULT));
     }
 
-    private static JsonNode request(MockWebServer server, String label) throws Exception
+    private static JsonNode request(MockWebServer server) throws Exception
     {
         var request = server.takeRequest(3, TimeUnit.SECONDS);
         assertThat(request).isNotNull();
-        String body = request.getBody().readUtf8();
-        evidence(label, body);
-        return JSON.readTree(body);
-    }
-
-    private static void evidence(String label, String content) throws Exception
-    {
-        Path directory = Path.of("target", "pr-30.1.4", "requests");
-        Files.createDirectories(directory);
-        Files.writeString(directory.resolve(label + ".txt"), content);
+        return JSON.readTree(request.getBody().readUtf8());
     }
 
     private static void assertSelected(JsonNode body, int cap)

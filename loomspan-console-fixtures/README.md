@@ -50,7 +50,7 @@ Regenerate intentionally with:
 mvn -Dtest=ConsoleTraceFixtureCorpusTest -Dloomspan.console.fixtures.regenerate=true test
 ```
 
-Run regeneration twice and require the second run to produce no diff. PR 06 will stream this same corpus as artifacts, and PR 13 will consume these expected results from Go; neither should copy it elsewhere.
+Run regeneration twice and require the second run to produce no diff. Use this same corpus for artifact streaming and Go consumer tests. Keep a single copy here.
 
 This corpus is replaced atomically when the same-version diagnostic contract
 changes. It deliberately retains no historical trace or live-payload reader.
