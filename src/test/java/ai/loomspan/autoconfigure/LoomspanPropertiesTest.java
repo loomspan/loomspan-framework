@@ -11,6 +11,33 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LoomspanPropertiesTest {
+    @Test void resourcePropertiesBindIndependently() {
+        var runner = new ApplicationContextRunner().withUserConfiguration(TimeoutBinding.class);
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            var r=context.getBean(LoomspanProperties.class).getResources();
+            assertThat(r.getDirectory()).isEqualTo(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"),"loomspan-vfs"));
+            assertThat(r.getMaxResourceSize().toBytes()).isZero();
+            assertThat(r.getMaxSessionSize().toBytes()).isZero();
+            assertThat(r.getMaxEngineSize().toBytes()).isZero();
+            assertThat(r.getMaxResourcesPerSession()).isZero();
+        });
+        for(String key : java.util.List.of("max-resource-size","max-session-size","max-engine-size","max-resources-per-session")) {
+            runner.withPropertyValues("loomspan.resources."+key+"="+(key.equals("max-resources-per-session")?"2":"2KB")).run(context -> {
+                assertThat(context).hasNotFailed();var r=context.getBean(LoomspanProperties.class).getResources();
+                assertThat(r.getMaxResourceSize().toBytes()).isEqualTo(key.equals("max-resource-size")?2048:0);
+                assertThat(r.getMaxSessionSize().toBytes()).isEqualTo(key.equals("max-session-size")?2048:0);
+                assertThat(r.getMaxEngineSize().toBytes()).isEqualTo(key.equals("max-engine-size")?2048:0);
+                assertThat(r.getMaxResourcesPerSession()).isEqualTo(key.equals("max-resources-per-session")?2:0);
+            });
+            runner.withPropertyValues("loomspan.resources."+key+"=-1").run(context ->
+                assertThat(context.getStartupFailure()).rootCause().hasMessageContaining("loomspan.resources."+key));
+        }
+        runner.withPropertyValues("loomspan.resources.directory=custom-root", "loomspan.resources.max-resource-size=0",
+            "loomspan.resources.max-session-size=0","loomspan.resources.max-engine-size=0","loomspan.resources.max-resources-per-session=0")
+            .run(context -> assertThat(context.getBean(LoomspanProperties.class).getResources().getDirectory()).isEqualTo(java.nio.file.Path.of("custom-root")));
+    }
+
     @Test
     void executionTraceDirectoryDefaultsAndBindsAsHostRoot() {
         var expected = java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-traces");

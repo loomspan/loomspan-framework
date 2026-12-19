@@ -27,6 +27,32 @@ import java.util.regex.Pattern;
 @ConfigurationProperties(prefix = "loomspan", ignoreUnknownFields = false)
 public class LoomspanProperties implements InitializingBean
 {
+    @Valid
+    private Resources resources = new Resources();
+    public Resources getResources() { return resources; }
+    public void setResources(Resources value) { resources = java.util.Objects.requireNonNull(value); }
+
+    public static class Resources {
+        private java.nio.file.Path directory = java.nio.file.Paths.get(System.getProperty("java.io.tmpdir"), "loomspan-vfs");
+        private DataSize maxResourceSize = DataSize.ofBytes(0);
+        private DataSize maxSessionSize = DataSize.ofBytes(0);
+        private DataSize maxEngineSize = DataSize.ofBytes(0);
+        private long maxResourcesPerSession;
+        public java.nio.file.Path getDirectory() { return directory; }
+        public void setDirectory(java.nio.file.Path value) { directory = java.util.Objects.requireNonNull(value); }
+        public DataSize getMaxResourceSize() { return maxResourceSize; }
+        public void setMaxResourceSize(DataSize value) { validate(value.toBytes(), "max-resource-size"); maxResourceSize=value; }
+        public DataSize getMaxSessionSize() { return maxSessionSize; }
+        public void setMaxSessionSize(DataSize value) { validate(value.toBytes(), "max-session-size"); maxSessionSize=value; }
+        public DataSize getMaxEngineSize() { return maxEngineSize; }
+        public void setMaxEngineSize(DataSize value) { validate(value.toBytes(), "max-engine-size"); maxEngineSize=value; }
+        public long getMaxResourcesPerSession() { return maxResourcesPerSession; }
+        public void setMaxResourcesPerSession(long value) { validate(value, "max-resources-per-session"); maxResourcesPerSession=value; }
+        private static void validate(long value, String name) {
+            if (value < 0) throw new IllegalArgumentException("loomspan.resources." + name + " must be nonnegative");
+        }
+    }
+
     private static final Pattern HTTP_TOKEN = Pattern.compile("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$");
 
     private ai.loomspan.internal.skill.ExecutorConfiguration executorConfig = ai.loomspan.internal.skill.ExecutorConfiguration.empty();

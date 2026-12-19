@@ -42,7 +42,7 @@ class Pr18RecordedHandoffDiagnosticTest {
         List<Map<String,Object>> outcomes = new ArrayList<>();
         try (var executor = Executors.newVirtualThreadPerTaskExecutor(); var files = Files.list(output)) {
             var engine = new StepLoopMissionExecutionEngine(mock(PlanningService.class),
-                    new DefaultExecutionStateService(Clock.systemUTC()), Duration.ofSeconds(30), executor, new NoOpSessionUsageService());
+                    new DefaultExecutionStateService(Clock.systemUTC()), Duration.ofSeconds(30), executor, new NoOpSessionUsageService(), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             for (Path file : files.filter(p -> p.getFileName().toString().matches("live-.*-response\\.json")).sorted().toList()) {
                 String actionFile = file.getFileName().toString().replace("-response.json", "-action.json");
                 try {
@@ -124,7 +124,7 @@ class Pr18RecordedHandoffDiagnosticTest {
             throw new CapturedRequest();
         };
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            var engine = new StepLoopMissionExecutionEngine(planning,state,Duration.ofSeconds(30),executor,new NoOpSessionUsageService());
+            var engine = new StepLoopMissionExecutionEngine(planning,state,Duration.ofSeconds(30),executor,new NoOpSessionUsageService(), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             assertThatThrownBy(() -> ExecutionBindingScope.supplyWith(binding, () -> engine.executeMission(session,parent,
                     (String)data.get("objective"),(Map<String,Object>)data.get("missionInput"),model,List.of(tool),true,null)))
                     .isInstanceOf(CapturedRequest.class);

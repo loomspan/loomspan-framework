@@ -14,6 +14,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ExecutionConfigurationParserTest
 {
+ @Test void resourceBudgetsCannotBePublishedByNamespace() {
+  assertThatThrownBy(() -> ExecutionConfigurationParser.parse("finance",new ExecutionConfiguration("loomspan: {resources: {max-engine-size: 1MB}}"),Map.of()))
+   .hasMessageContaining("resources").hasMessageContaining("not publishable");
+ }
+
     @Test
     void publishedTraceConfigurationRejectsHostDirectory() {
         assertThatThrownBy(() -> ExecutionConfigurationParser.parse("finance", new ExecutionConfiguration(

@@ -214,7 +214,7 @@ class ExecutionTraceContractTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 new DefaultPlanningService(stateService),
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), executor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), executor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
 
             String missionResponse = TestExecutionBindings.callWithSession(missionSession, () -> engine.executeMission(
                     missionSession,
@@ -263,7 +263,7 @@ class ExecutionTraceContractTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 new DefaultPlanningService(stateService),
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), executor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), executor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
 
             assertThatThrownBy(() -> TestExecutionBindings.callWithSession(missionSession, () -> engine.executeMission(
                     missionSession,

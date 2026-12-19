@@ -15,6 +15,7 @@ import java.util.*;
 public class SessionLocalVirtualFileSystem implements VirtualFileSystem
 {
     private final Path rootDirectory;
+    private final CapacityLedger ledger;
     private final Map<LoomspanSession, Store> stores = Collections.synchronizedMap(new IdentityHashMap<>());
     private static final class Store
     {
@@ -22,10 +23,16 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         Object directoryKey;
         final Map<String, StoredResource> published = new HashMap<>();
         final Set<String> claimed = new HashSet<>();
+        final Map<String, Owned> owned = new HashMap<>();
+        final CapacityLedger.Balance balance = new CapacityLedger.Balance();
     }
 
-    public SessionLocalVirtualFileSystem(Path rootDirectory)
-    { this.rootDirectory = Objects.requireNonNull(rootDirectory).toAbsolutePath().normalize(); }
+    public SessionLocalVirtualFileSystem(Path rootDirectory) { this(rootDirectory, 0, 0, 0, 0); }
+    public SessionLocalVirtualFileSystem(Path rootDirectory, long resource, long session, long engine, long slots) {
+        this.rootDirectory = Objects.requireNonNull(rootDirectory).toAbsolutePath().normalize();
+        this.ledger = new CapacityLedger(resource, session, engine, slots);
+    }
+    private record Owned(Path path, Object key, CapacityLedger.Receipt receipt) {}
 
     @Override public Resource resolve(LoomspanSession session, VfsRef ref)
     {
@@ -63,6 +70,9 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             }
         }
         final VfsRef identity = ref;
+        final CapacityLedger.Receipt receipt;
+        try { receipt = ledger.claim(store.balance); }
+        catch (IOException ex) { synchronized (store) { store.claimed.remove(identity.relativePath()); } throw ex; }
         Path destination = store.directory.resolve(ref.relativePath());
         boolean created = false;
         Object createdKey = null;
@@ -73,7 +83,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             OutputStream raw = openDestination(destination);
             created = true;
             createdKey = ownershipKey(attributes(destination));
-            CountingDestination output = new CountingDestination(raw);
+            CountingDestination output = new CountingDestination(raw, receipt);
             try (output) { writer.write(output); }
             if (output.failure != null) throw output.failure;
             verify(store, destination);
@@ -81,7 +91,10 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             if (!Objects.equals(createdKey, ownershipKey(attributes(destination)))) throw new IOException("Destination was replaced during writing");
             StoredResource resource = new StoredResource(identity.raw(), filename, mime, output.count,
                     HexFormat.of().formatHex(output.digest.digest()), () -> openReader(store, destination, fileKey));
-            synchronized (store) { store.published.put(identity.relativePath(), resource); }
+            synchronized (store) {
+                store.published.put(identity.relativePath(), resource);
+                store.owned.put(identity.relativePath(), new Owned(destination, createdKey, receipt));
+            }
             return resource;
         }
         catch (IOException | RuntimeException | Error ex)
@@ -93,12 +106,44 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
                     if (!Objects.equals(createdKey, ownershipKey(attributes(destination)))) throw new IOException("Failed destination was replaced; discard refused");
                     deleteDestination(destination);
                 }
+                ledger.release(receipt);
                 synchronized (store) { store.claimed.remove(identity.relativePath()); }
             }
-            catch (IOException cleanup) { ex.addSuppressed(cleanup); }
+            catch (IOException cleanup) {
+                ex.addSuppressed(cleanup);
+                synchronized (store) { store.owned.put(identity.relativePath(), new Owned(destination, createdKey, receipt)); }
+                try {
+                    verify(store, destination);
+                    var attrs = attributes(destination);
+                    if (!Objects.equals(createdKey, ownershipKey(attrs))) throw new IOException("Failed destination was replaced; reconciliation refused");
+                    ledger.reconcile(receipt, attrs.size());
+                } catch (IOException measurement) { ex.addSuppressed(measurement); }
+            }
             if (unnamed && !created && ex instanceof FileAlreadyExistsException && ex.getSuppressed().length == 0)
                 return create(session, null, contentType, writer);
             throw ex;
+        }
+    }
+
+    /** Discard one owned entry. Lifecycle callers must prevent concurrent publication separately. */
+    public void discard(LoomspanSession session, String path) throws IOException
+    {
+        VfsRef ref = VfsRef.named(path);
+        Store store = stores.get(session);
+        if (store == null) return;
+        // Serialize discard attempts, without holding the engine accounting lock across I/O.
+        Owned owned;
+        synchronized (store) { owned = store.owned.get(ref.relativePath()); }
+        if (owned == null) return;
+        synchronized (owned) {
+            synchronized (store) { if (store.owned.get(ref.relativePath()) != owned) return; }
+            verify(store, owned.path());
+            if (!Objects.equals(owned.key(), ownershipKey(attributes(owned.path())))) throw new IOException("Owned file was replaced; discard refused");
+            deleteDestination(owned.path());
+            ledger.release(owned.receipt());
+            synchronized (store) {
+                store.owned.remove(ref.relativePath()); store.published.remove(ref.relativePath()); store.claimed.remove(ref.relativePath());
+            }
         }
     }
 
@@ -206,16 +251,18 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         catch (IOException | RuntimeException ex) { try { input.close(); } catch (IOException close) { ex.addSuppressed(close); } throw ex; }
     }
 
-    private static final class CountingDestination extends OutputStream
+    private final class CountingDestination extends OutputStream
     {
         final OutputStream delegate;
+        final CapacityLedger.Receipt receipt;
         final MessageDigest digest;
         long count;
         IOException failure;
         boolean closed;
-        CountingDestination(OutputStream delegate)
+        CountingDestination(OutputStream delegate, CapacityLedger.Receipt receipt)
         {
             this.delegate = delegate;
+            this.receipt = receipt;
             try { digest = MessageDigest.getInstance("SHA-256"); } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
         }
         private void available() throws IOException
@@ -226,8 +273,9 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         @Override public void write(int value) throws IOException { write(new byte[]{(byte) value}, 0, 1); }
         @Override public void write(byte[] bytes, int offset, int length) throws IOException
         {
+            Objects.checkFromIndexSize(offset, length, bytes.length);
             available();
-            try { delegate.write(bytes, offset, length); digest.update(bytes, offset, length); count += length; }
+            try { ledger.reserve(receipt, length); delegate.write(bytes, offset, length); digest.update(bytes, offset, length); count += length; }
             catch (IOException ex) { failure = ex; throw ex; }
         }
         @Override public void flush() throws IOException

@@ -65,7 +65,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = TestLoomspanSessions.withId("binding-success", "default:test-entry", 2);
             ExecutionBinding binding = TestExecutionBindings.missionBinding(session);
             SimpleChatClient chatClient = new SimpleChatClient(null, "mission complete") {
@@ -93,7 +93,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = TestLoomspanSessions.withId("binding-failure", "default:test-entry", 2);
             ExecutionBinding binding = TestExecutionBindings.missionBinding(session);
             SimpleChatClient chatClient = new SimpleChatClient(null, "unused") {
@@ -122,7 +122,7 @@ class MissionExecutionEngineTest {
         DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
         LoomspanSession session = TestLoomspanSessions.withId("binding-rejected", "default:test-entry", 2);
         ExecutionBinding binding = TestExecutionBindings.missionBinding(session);
 
@@ -151,7 +151,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(30), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(30), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = TestLoomspanSessions.withId("binding-caller-interrupt", "default:test-entry", 2);
             ExecutionBinding binding = TestExecutionBindings.missionBinding(session);
             SimpleChatClient chatClient = new SimpleChatClient(null, "unused") {
@@ -207,7 +207,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-1", "default:test-entry", 2);
             ExecutionPlan plan = new ExecutionPlan(
                     "plan-1",
@@ -240,7 +240,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-1", "default:test-entry", 2);
             MissionChatClient chatClient = new MissionChatClient("mission complete");
 
@@ -260,7 +260,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-prompt", "default:test-entry", 2);
             MissionChatClient chatClient = new MissionChatClient("mission complete");
 
@@ -285,7 +285,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-request-trace", "default:test-entry", 2);
             BoundCapability callback = ai.loomspan.testkit.TestBoundCapabilities.capability("default:allowed-visible-skill");
 
@@ -313,7 +313,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-attachment", "default:root-visible-skill", 2);
             MissionChatClient chatClient = new MissionChatClient("mission complete");
 
@@ -348,7 +348,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-attachment-trace", "default:root-visible-skill", 2);
             MissionChatClient chatClient = new MissionChatClient("mission complete");
             ExecutionPlan plan = new ExecutionPlan(
@@ -401,7 +401,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
 
             assertThatThrownBy(() -> executeMission(engine,
                     session,
@@ -467,7 +467,7 @@ class MissionExecutionEngineTest {
             try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
                 var engine = new DefaultMissionExecutionEngine(planner, state,
                         new ai.loomspan.internal.runtime.MissionWorkExecutor(state, Duration.ofSeconds(5), executor,
-                                new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                                new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
                 assertThatThrownBy(() -> executeMission(engine, session, attachmentDefinition(), "inspect",
                         Map.of("image", invalid), request -> { calls.incrementAndGet(); throw new AssertionError("model called"); },
                         List.of(), true, null)).isInstanceOf(IllegalArgumentException.class);
@@ -591,7 +591,7 @@ class MissionExecutionEngineTest {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var engine = new DefaultMissionExecutionEngine(planner, state,
                     new ai.loomspan.internal.runtime.MissionWorkExecutor(state, Duration.ofSeconds(5), executor,
-                            new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                            new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             String result = ExecutionBindingScope.supplyWith(binding, () -> executeMission(engine, session, definition,
                     "compose", Map.of("image", imageResource(null, "SECRET_IMAGE_BYTES")),
                     request -> { throw new AssertionError("all-bound completion must not call a model"); }, List.of(), false, null));
@@ -611,7 +611,7 @@ class MissionExecutionEngineTest {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var engine = new DefaultMissionExecutionEngine(mock(PlanningService.class), state,
                     new ai.loomspan.internal.runtime.MissionWorkExecutor(state, Duration.ofSeconds(5), executor,
-                            new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                            new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             var failure = new java.util.concurrent.CancellationException("authoritative cancellation");
             assertThatThrownBy(() -> executeMission(engine,
                     ai.loomspan.internal.core.TestLoomspanSessions.withId("attachment-cancellation", "default:root-visible-skill", 2),
@@ -630,7 +630,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofMillis(25), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofMillis(25), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-timeout", "default:test-entry", 2);
             ExecutionBinding binding = TestExecutionBindings.missionBinding(session);
             BlockingMissionChatClient chatClient = new BlockingMissionChatClient(interrupted);
@@ -709,7 +709,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofMillis(25), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofMillis(25), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId(
                     "session-cleanup-failure", "default:test-entry", 2);
             ExecutionBinding binding = TestExecutionBindings.missionBinding(session);
@@ -736,7 +736,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofMillis(25), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofMillis(25), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-timeout", "default:test-entry", 2);
             MissionChatClient chatClient = new MissionChatClient("mission complete");
 
@@ -788,7 +788,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofMillis(25), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofMillis(25), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = TestLoomspanSessions.withId(
                     "session-planning-timeout-gate", "default:test-entry", 2);
 
@@ -809,7 +809,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("session-failure", "default:test-entry", 2);
 
             assertThatThrownBy(() -> executeMission(engine,
@@ -853,7 +853,7 @@ class MissionExecutionEngineTest {
             DefaultMissionExecutionEngine engine = new DefaultMissionExecutionEngine(
                 planningService,
                 stateService,
-                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));
+                new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5), missionExecutor, new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
             LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId(
                     "session-error", "default:test-entry", 2);
 

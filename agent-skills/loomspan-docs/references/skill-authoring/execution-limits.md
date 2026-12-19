@@ -113,3 +113,48 @@ for complete signatures, sequencing and retirement. Namespace updates support pr
 and installation, retained reachable admission and captured target dispatch.
 
 Evidence: `SkillReloaderTest`, `SkillDependencyValidatorTest`, `NamespaceStartupIntegrationTest`.
+
+## Resource storage budgets
+
+Operators configure Framework-created resource storage in host application configuration:
+
+```yaml
+loomspan:
+  resources:
+    directory: ${java.io.tmpdir}/loomspan-vfs
+    max-resource-size: 0B
+    max-session-size: 0B
+    max-engine-size: 0B
+    max-resources-per-session: 0
+```
+
+Each omitted or zero limit is independently unlimited. Byte settings accept Spring
+DataSize units such as `64MB`; the count is a nonnegative integer. Negative limits
+reject startup. For a finite host policy, set `max-resource-size: 64MB`,
+`max-session-size: 256MB`, `max-engine-size: 2GB` and
+`max-resources-per-session: 100`. Namespace ExecutionConfiguration and executor
+business configuration cannot set these budgets.
+
+Limits are inclusive: exactly the configured bytes or slots fit. A lower session
+or engine cap still applies when the per-resource cap is larger. Empty resources
+reserve slots. Every streamed write reserves bytes before reaching disk; active
+writers share the root session budget, including child work and retries. Sessions
+using one backend share its engine budget. A rejected write prevents publication
+even if the producer catches the exception. The diagnostic identifies the setting
+and configured value.
+
+Only storage created by this backend is charged. Explicit copies charge their own
+bytes; reading or sharing an existing reference does not. Other engines and files
+left by prior processes do not contribute. Successful discard releases capacity
+once; failed deletion retains the unreclaimed bytes. Resource creation remains an
+internal Framework facility; automatic session-end resource cleanup and noncopying
+host registration are unavailable.
+
+Storage limits are independent of `loomspan.session.attachments.max-size`. A file
+larger than the attachment cap remains readable for ordinary consumption, while
+attachment materialization rejects it.
+
+Evidence: `LoomspanPropertiesTest#resourcePropertiesBindIndependently`,
+`LoomspanAutoConfigurationTests#configuredBackendIsSharedByConsumers`,
+`SessionResourceCapacityTest`, `LoomspanSessionRunner#executeAdmittedRoot` and
+`DefaultMissionInputMaterializerTest#storedContentCanExceedAttachmentMaximum`.

@@ -202,6 +202,8 @@ and `DefaultMissionInputMaterializerTest` cover identity and local resolution.
 
 ## Attachment materialization and recorded descriptors
 
+Framework-created files also obey operator [resource storage budgets](execution-limits.md#resource-storage-budgets), independently of attachment size limits. These budgets cover active writes and completed storage; reads do not charge again.
+
 At declared attachment leaves, inputs MAY be strict `ref://` strings or repeatable
 Spring `Resource` values. Reference strings satisfy the standard string assertions
 before resolution. Those string assertions do not constrain a direct Resource's

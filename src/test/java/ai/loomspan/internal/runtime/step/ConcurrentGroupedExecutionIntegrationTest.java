@@ -518,7 +518,7 @@ class ConcurrentGroupedExecutionIntegrationTest
         capabilities.forEach(capability -> registry.register(capability.name(), capability));
         PlanningService planning = new DefaultPlanningService(state);
         StepLoopMissionExecutionEngine stepEngine = new StepLoopMissionExecutionEngine(
-                planning, state, missionTimeout, executor, usage);
+                planning, state, missionTimeout, executor, usage, new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
         DefaultAccessGuard accessGuard = new DefaultAccessGuard();
         CapabilityExecutionRouter router = new CapabilityExecutionRouter( coordinatorProvider(coordinator), accessGuard);
         DefaultCapabilityInvoker invoker = new DefaultCapabilityInvoker(

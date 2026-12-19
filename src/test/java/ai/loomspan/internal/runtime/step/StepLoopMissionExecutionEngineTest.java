@@ -4000,7 +4000,7 @@ class StepLoopMissionExecutionEngineTest {
                 stateService,
                 missionTimeout,
                 missionExecutor,
-                new NoOpSessionUsageService());
+                new NoOpSessionUsageService(), new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "loomspan-test-vfs")))));
     }
 
     private static YamlSkillDefinition definition() {

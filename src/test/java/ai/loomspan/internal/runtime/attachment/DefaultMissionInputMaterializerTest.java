@@ -25,6 +25,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class DefaultMissionInputMaterializerTest
 {
+ @Test void storedContentCanExceedAttachmentMaximum() throws Exception {
+  var session=ai.loomspan.internal.core.TestLoomspanSessions.create(8,"default:test-entry");
+  var vfs=new SessionLocalVirtualFileSystem(tempDir,0,0,jpegBytes().length,1);
+  var stored=vfs.create(session,"image.jpg",null,out -> out.write(jpegBytes()));
+  try(var input=stored.getInputStream()) { assertThat(input.readAllBytes()).isEqualTo(jpegBytes()); }
+  var materializer=new DefaultMissionInputMaterializer(new DefaultRefResolver(vfs),new SkillInputContractResolver(),DataSize.ofBytes(1));
+  assertThatThrownBy(() -> materializer.materialize(session,definition(),"read",Map.of("image",stored.reference())))
+   .isInstanceOf(IllegalArgumentException.class);
+  try(var input=stored.getInputStream()) { assertThat(input.readAllBytes()).isEqualTo(jpegBytes()); }
+ }
+
     @TempDir
     Path tempDir;
 

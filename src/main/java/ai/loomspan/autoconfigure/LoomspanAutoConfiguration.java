@@ -253,9 +253,11 @@ public class LoomspanAutoConfiguration
 
     @Bean
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-    VirtualFileSystem virtualFileSystem()
+    VirtualFileSystem virtualFileSystem(LoomspanProperties properties)
     {
-        return new SessionLocalVirtualFileSystem(Paths.get(System.getProperty("java.io.tmpdir"), "loomspan-vfs"));
+        var limits = properties.getResources();
+        return new SessionLocalVirtualFileSystem(limits.getDirectory(), limits.getMaxResourceSize().toBytes(),
+                limits.getMaxSessionSize().toBytes(), limits.getMaxEngineSize().toBytes(), limits.getMaxResourcesPerSession());
     }
 
     @Bean

@@ -40,7 +40,6 @@ import ai.loomspan.internal.outputschema.OutputSchemaValidationResult;
 import ai.loomspan.internal.outputschema.OutputSchemaValidator;
 import ai.loomspan.internal.runtime.LoomspanMissionTimeoutException;
 import ai.loomspan.internal.runtime.MissionExecutionEngine;
-import ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer;
 import ai.loomspan.internal.runtime.attachment.MissionInputMaterializer;
 import ai.loomspan.internal.runtime.attachment.RenderedMissionInput;
 import ai.loomspan.internal.runtime.evidence.EvidenceBackedOutputValidator;
@@ -52,8 +51,6 @@ import ai.loomspan.internal.runtime.state.ExecutionStateService;
 import ai.loomspan.internal.runtime.usage.SessionUsageService;
 import ai.loomspan.internal.skill.EffectiveSkillExecutionConfiguration;
 import ai.loomspan.internal.skill.YamlSkillDefinition;
-import ai.loomspan.internal.vfs.DefaultRefResolver;
-import ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ai.loomspan.internal.model.ModelInteraction;
@@ -64,7 +61,6 @@ import org.springframework.security.core.Authentication;
 
 import java.time.Duration;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.ArrayDeque;
@@ -122,33 +118,12 @@ public class StepLoopMissionExecutionEngine implements MissionExecutionEngine
             ExecutionStateService executionStateService,
             Duration missionTimeout,
             ExecutorService missionExecutor,
-            SessionUsageService sessionUsageService)
-    {
-        this(planningService, executionStateService, missionTimeout, missionExecutor,
-                sessionUsageService, DEFAULT_MAX_STEPS);
-    }
-
-    public StepLoopMissionExecutionEngine(PlanningService planningService,
-            ExecutionStateService executionStateService,
-            Duration missionTimeout,
-            ExecutorService missionExecutor,
             SessionUsageService sessionUsageService,
             MissionInputMaterializer missionInputMaterializer,
             ObjectMapper schemaMapper)
     {
         this(planningService, executionStateService, missionTimeout, missionExecutor,
                 sessionUsageService, DEFAULT_MAX_STEPS, missionInputMaterializer, schemaMapper);
-    }
-
-    public StepLoopMissionExecutionEngine(PlanningService planningService,
-            ExecutionStateService executionStateService,
-            Duration missionTimeout,
-            ExecutorService missionExecutor,
-            SessionUsageService sessionUsageService,
-            int defaultMaxSteps)
-    {
-        this(planningService, executionStateService, missionTimeout, missionExecutor,
-                sessionUsageService, defaultMaxSteps, defaultMaterializer());
     }
 
     public StepLoopMissionExecutionEngine(PlanningService planningService,
@@ -1522,11 +1497,6 @@ public class StepLoopMissionExecutionEngine implements MissionExecutionEngine
         return renderedInput.attachments().isEmpty() ? originalInput : renderedInput.traceSafeInput();
     }
 
-    private static MissionInputMaterializer defaultMaterializer()
-    {
-        return new DefaultMissionInputMaterializer(new DefaultRefResolver(
-                new SessionLocalVirtualFileSystem(Paths.get(System.getProperty("java.io.tmpdir"), "loomspan-vfs"))));
-    }
 
     private void cleanupCancelledMission(LoomspanSession session, MissionContext mission,
             ExecutionBinding coordinatorBinding, MissionLifecycle.Cutoff cutoff)

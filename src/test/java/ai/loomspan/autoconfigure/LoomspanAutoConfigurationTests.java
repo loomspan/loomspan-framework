@@ -53,6 +53,24 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class LoomspanAutoConfigurationTests {
+ @Test void configuredBackendIsSharedByConsumers(@org.junit.jupiter.api.io.TempDir java.nio.file.Path root) {
+  modelFreeContextRunner.withPropertyValues("loomspan.skills.locations=classpath:/skills/none/**/*.yaml","loomspan.resources.directory="+root,"loomspan.resources.max-engine-size=3B")
+   .run(context -> {
+    assertThat(context).hasNotFailed();
+    var vfs=context.getBean(VirtualFileSystem.class);
+    var first=ai.loomspan.internal.core.TestLoomspanSessions.withId("one","test.entry",2);
+    var second=ai.loomspan.internal.core.TestLoomspanSessions.withId("two","test.entry",2);
+    var stored=vfs.create(first,"file",null,out -> out.write(new byte[3]));
+    context.getBean(LoomspanProperties.class).setExecutorConfig(ai.loomspan.internal.skill.ExecutorConfiguration.from(
+        Map.of("default",Map.of("resources",Map.of("max-engine-size","999MB")))));
+    context.getBean(LoomspanProperties.class).getResources().setMaxEngineSize(org.springframework.util.unit.DataSize.ofMegabytes(999));
+    assertThat(java.nio.file.Files.size(root.resolve(first.entryNamespace()).resolve("one/file"))).isEqualTo(3);
+    assertThat(context.getBean(RefResolver.class).resolveArgument(stored.reference(),first)).isSameAs(stored);
+    org.assertj.core.api.Assertions.assertThatThrownBy(() -> vfs.create(second,"file",null,out -> out.write(1)))
+     .hasMessageContaining("loomspan.resources.max-engine-size");
+   });
+ }
+
 
     @Test
     void generationLoadingConfigurationIsFixedAtManagerConstruction()

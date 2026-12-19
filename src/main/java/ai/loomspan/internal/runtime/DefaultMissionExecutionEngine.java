@@ -10,7 +10,6 @@ import ai.loomspan.internal.core.ModelTraceContext;
 import ai.loomspan.internal.core.ModelExecutionIdentity;
 import ai.loomspan.internal.model.ModelInteraction;
 import ai.loomspan.internal.model.ModelInteractionRequest;
-import ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer;
 import ai.loomspan.internal.runtime.attachment.MissionInputMaterializer;
 import ai.loomspan.internal.runtime.attachment.RenderedMissionInput;
 import ai.loomspan.internal.runtime.tool.BoundCapability;
@@ -29,14 +28,11 @@ import ai.loomspan.internal.runtime.prompt.SkillPromptComposition;
 import ai.loomspan.internal.runtime.state.ExecutionStateService;
 import ai.loomspan.internal.skill.EffectiveSkillExecutionConfiguration;
 import ai.loomspan.internal.skill.YamlSkillDefinition;
-import ai.loomspan.internal.vfs.DefaultRefResolver;
-import ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem;
 import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.access.AccessDeniedException;
 
-import java.nio.file.Paths;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,12 +45,6 @@ public class DefaultMissionExecutionEngine implements MissionExecutionEngine
     private final ExecutionStateService executionStateService;
     private final MissionWorkExecutor missionWorkExecutor;
     private final MissionInputMaterializer missionInputMaterializer;
-
-    public DefaultMissionExecutionEngine(PlanningService planningService,
-            ExecutionStateService executionStateService, MissionWorkExecutor missionWorkExecutor)
-    {
-        this(planningService, executionStateService, missionWorkExecutor, defaultMaterializer());
-    }
 
     public DefaultMissionExecutionEngine(PlanningService planningService,
             ExecutionStateService executionStateService, MissionWorkExecutor missionWorkExecutor,
@@ -224,11 +214,6 @@ public class DefaultMissionExecutionEngine implements MissionExecutionEngine
         return renderedInput.attachments().isEmpty() ? originalInput : renderedInput.traceSafeInput();
     }
 
-    private static MissionInputMaterializer defaultMaterializer()
-    {
-        return new DefaultMissionInputMaterializer(new DefaultRefResolver(
-                new SessionLocalVirtualFileSystem(Paths.get(System.getProperty("java.io.tmpdir"), "loomspan-vfs"))));
-    }
 
     private String buildPlannedExecutionPrompt(ExecutionPlan plan)
     {
