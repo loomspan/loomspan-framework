@@ -157,6 +157,7 @@ class OrdinaryOutputAcceptanceTest {
         var mission = mock(MissionContext.class);
         when(mission.getOrCreateOutputComposition(any())).thenReturn(composition);
         var ambient = mock(ExecutionBinding.class);
+        when(ambient.session()).thenReturn(ai.loomspan.internal.core.TestLoomspanSessions.create(3, "default:root"));
         when(ambient.requireMission()).thenReturn(mission);
 
         var accepted = ExecutionBindingScope.supplyWith(ambient, () -> advisor.adviseCall(request(), chain));

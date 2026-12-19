@@ -419,3 +419,8 @@ Evidence: `ExecutorInputTransformIntegrationTest`, `ExecutorResourceIntegrationT
 `SkillInputValidatorTest` and `InputReferenceTraversalTest`.
 
 Executor input schemas reject x-loomspan-attachment: true at every depth, including with input JSLT. Use x-loomspan-resource: true for resource inputs; executors receive no Framework model media. False attachment flags behave as omission.
+
+Copy bytes into application-owned storage before returning when they must outlive
+the invocation. Return the application's durable identifier to the host.
+`BinaryResourceWorkflowIntegrationTest` demonstrates generation and upload through
+public invocation and deferred handoff across namespaces.

@@ -26,7 +26,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.context.support.StaticApplicationContext;
 import org.springframework.security.access.AccessDeniedException;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
@@ -51,7 +50,6 @@ import static org.mockito.Mockito.when;
 class SkillGenerationExecutionIntegrationTest
 {
     @Test
-    @SuppressWarnings("unchecked")
     void capturePrecedesObjectConversionAndInputValidation()
     {
         CapabilityMetadata oldCapability = capability(
@@ -65,21 +63,15 @@ class SkillGenerationExecutionIntegrationTest
         generations.onGenerationRetired(retired::add);
         String oldId = generations.active("default").id();
         var replacementGeneration = TestSkillGenerations.of(replacementCapability);
-        ObjectMapper mapper = new ObjectMapper()
-        {
-            @Override
-            public <T> T convertValue(Object fromValue, TypeReference<T> toValueTypeRef)
-            {
-                SkillGenerationManager.dispatch(generations.publish(replacementGeneration, generations.capturePreparation(replacementGeneration.namespace()).baseId()));
-                assertThat(retired).isEmpty();
-                return (T) Map.of("payload", "hello");
-            }
-        };
+        ObjectMapper mapper = new ObjectMapper();
         var template = new DefaultSkillTemplate(generations, mock(CapabilityExecutionRouter.class),
                 mock(LoomspanSessionRunner.class), mapper, new SkillInputValidator(),
                 new SkillRoleEvaluator(null, null), null);
 
-        template.validate("default", "invoice-parser", new Object());
+        template.validate("default", "invoice-parser", new PublishingInput(() -> {
+            SkillGenerationManager.dispatch(generations.publish(replacementGeneration, generations.capturePreparation(replacementGeneration.namespace()).baseId()));
+            assertThat(retired).isEmpty();
+        }));
         assertThat(retired).containsExactly(oldId);
         assertThatThrownBy(() -> template.validate("default", "invoice-parser", Map.of("payload", "hello")))
                 .isInstanceOf(ai.loomspan.api.SkillInputValidationException.class);
@@ -149,16 +141,7 @@ class SkillGenerationExecutionIntegrationTest
         String oldId = generations.active("default").id();
         var replacement = TestSkillGenerations.of(replacementCapability);
         AtomicBoolean published = new AtomicBoolean();
-        ObjectMapper mapper = new ObjectMapper()
-        {
-            @Override
-            public <T> T convertValue(Object fromValue, TypeReference<T> toValueTypeRef)
-            {
-                if (published.compareAndSet(false, true))
-                    SkillGenerationManager.dispatch(generations.publish(replacement, generations.capturePreparation(replacement.namespace()).baseId()));
-                return super.convertValue(fromValue, toValueTypeRef);
-            }
-        };
+        ObjectMapper mapper = new ObjectMapper();
         ExecutionCoordinator coordinator = mock(ExecutionCoordinator.class);
         when(coordinator.execute(eq(oldCapability), any(), any(), any(), eq(null))).thenReturn("old-result");
         when(coordinator.execute(eq(replacementCapability), any(), any(), any(), eq(null)))
@@ -180,7 +163,10 @@ class SkillGenerationExecutionIntegrationTest
         var handoff = new DefaultSkillInvocationHandoff(template, lifecycle);
         try
         {
-            var old = handoff.handoff("default", "invoice-parser", new OldInput("hello"));
+            var old = handoff.handoff("default", "invoice-parser", new PublishingInput(() -> {
+                if (published.compareAndSet(false, true))
+                    SkillGenerationManager.dispatch(generations.publish(replacement, generations.capturePreparation(replacement.namespace()).baseId()));
+            }));
             assertThat(generations.active("default").id()).isEqualTo(replacement.id());
             assertThat(old.generationId()).isEqualTo(oldId).isNotBlank();
             var current = handoff.handoff("default", "invoice-parser", Map.of("replacementPayload", "new"));
@@ -195,7 +181,11 @@ class SkillGenerationExecutionIntegrationTest
         }
     }
 
-    private record OldInput(String payload) {}
+    private static final class PublishingInput {
+        private final Runnable publish;
+        private PublishingInput(Runnable publish) { this.publish = publish; }
+        public String getPayload() { publish.run(); return "hello"; }
+    }
 
     private static CapabilityMetadata capability(String id, SkillAccessPolicy policy)
     {

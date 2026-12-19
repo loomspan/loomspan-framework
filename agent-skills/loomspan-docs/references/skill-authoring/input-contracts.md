@@ -219,3 +219,9 @@ See [executor resource preparation](executor-skills.md#resource-input-preparatio
 for the complete receiving schema and transform example.
 
 Model inputs use x-loomspan-resource: true for reference-only forwarding and x-loomspan-attachment: true for model media. False behaves as omission. Marked host resources require repeatable streams; validation allocates no reference and reads no content. Authorized preparation supplies stable references to child bindings. See [standard schemas](standard-schemas.md#attachment-materialization-and-recorded-descriptors).
+
+Object input admission preserves nested Spring `Resource` leaves through records,
+DTOs, maps, lists and arrays. Validation and pending or released handoffs do not
+read their content. Keep host bytes stable and available until execution finishes;
+Loomspan does not delete the originals. `BinaryResourceAdmissionIntegrationTest`
+verifies Object and Map entry points and deferred execution.

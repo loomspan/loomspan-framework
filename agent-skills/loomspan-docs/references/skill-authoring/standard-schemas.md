@@ -377,3 +377,7 @@ reference is used in planning, subsequent requests and child bindings. Caller in
 remains unchanged. Only a skill explicitly requesting attachments receives its media;
 parent reference-only requests remain reference-only. See DefaultMissionInputMaterializerTest,
 MissionExecutionEngineTest and StepLoopMissionExecutionEngineTest for local coverage.
+
+`BinaryResourceModelWorkflowIntegrationTest` captures actual public standard and
+planning provider requests: the parent forwards reference text without media,
+and an attachment-marked analysis child independently selects `image/png` media.

@@ -306,3 +306,9 @@ ineligible for automatic dispatch even when all destinations are bound.
 See [resource input preparation](executor-skills.md#resource-input-preparation).
 
 Model mission input snapshots carry prepared business values: marked host resource fields become full stable session references before child bindings run. Attachment descriptors belong to model rendering and diagnostics, not binding sources. False resource and attachment flags leave ordinary dispatch eligibility unchanged.
+
+`BinaryResourceWorkflowIntegrationTest` exercises a structured generated document
+bound from a foreign Java child's result into the upload child's resource input.
+The upload returns an application-owned durable identifier.
+`BinaryResourceModelWorkflowIntegrationTest` verifies actual planning child input
+bindings retain the prepared host reference and select media only for the receiver.

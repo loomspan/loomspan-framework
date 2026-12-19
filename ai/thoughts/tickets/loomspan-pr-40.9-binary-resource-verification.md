@@ -15,11 +15,11 @@ Finish PR 40 with one coherent, documented capability that works end to end in a
 
 ## Acceptance criteria
 
-- [ ] The complete workflow succeeds through supported application APIs. Parent and child model requests demonstrate independent media choices. Results preserve exact reference text or durable identifiers as intended.
-- [ ] Immediate and deferred entry points respect ownership and lifetime. No retained stream, handle or result gives post-session access, including when cleanup is delayed.
-- [ ] Storage, Java and model verification obligations are resolved. The final checkout builds and passes the Framework regression suite and LoomspanPublicSurfaceArchitectureTest. No intentional intermediate failures remain.
-- [ ] The same path can identify different content in separate sessions. Unknown references in fresh sessions fail. Retained handles cannot bypass expiry. A host receives an exact bare reference as text or a durable provider identifier without any Framework lookup or release API.
-- [ ] Affected Loomspan documentation describes the supported behavior and examples in present tense without change history.
+- [x] The complete workflow succeeds through supported application APIs. Parent and child model requests demonstrate independent media choices. Results preserve exact reference text or durable identifiers as intended.
+- [x] Immediate and deferred entry points respect ownership and lifetime. No retained stream, handle or result gives post-session access, including when cleanup is delayed.
+- [x] Storage, Java and model verification obligations are resolved. The final checkout builds and passes the Framework regression suite and LoomspanPublicSurfaceArchitectureTest. No intentional intermediate failures remain.
+- [x] The same path can identify different content in separate sessions. Unknown references in fresh sessions fail. Retained handles cannot bypass expiry. A host receives an exact bare reference as text or a durable provider identifier without any Framework lookup or release API.
+- [x] Affected Loomspan documentation describes the supported behavior and examples in present tense without change history.
 
 ## Context
 
@@ -42,3 +42,19 @@ This is ticket 9 of 9 for GitHub PR 40. Read [Session-scoped binary resources](.
 - Loomspan is in development with no deployments. Destructive changes within this scope are expected and authorized. Replace or remove obsolete APIs, schemas, configuration, code, fixtures and tests directly. No compatibility shims, aliases for retired names, legacy paths or deprecation periods.
 - Update affected README sections, Loomspan authoring guides and examples as native feature documentation. Omit migration notes, before-and-after comparisons, implementation narratives and references to tickets or rollout stages.
 - This gate must leave the complete series green. Resolve any outstanding compilation failures and deferred checks before completion.
+
+
+## Execution notes
+
+Implementation and final verification are recorded in
+`ai/thoughts/plans/2026-12-19-loomspan-pr-40.9-binary-resource-verification.md`
+and its companion testing plan. The final clean package passed 2715 tests with
+zero failures/errors and two inapplicable historical opt-in diagnostic skips;
+all mandatory real-link checks executed without skips and all eight public
+surface architecture tests passed. The final ledger closes the assigned
+40.1–40.8 deferrals. Object admission preserves live Resource leaves and ordinary
+configured mapper semantics. Public fixtures cover cross-namespace optional
+analysis/upload, immediate/deferred ownership, actual standard/planning media,
+session-relative text versus captured handles and both Java roles under
+concurrent consumption and timeout/shutdown cutoff. No commit or sync performed.
+Fresh independent pipeline review remains the next stage.

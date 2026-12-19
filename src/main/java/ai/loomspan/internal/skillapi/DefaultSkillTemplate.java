@@ -130,7 +130,7 @@ public class DefaultSkillTemplate implements SkillTemplate
                 throw new SkillInputValidationException("Skill input must not be null.", List.of(),
                         new ai.loomspan.api.SkillFailureDiagnosis(captured.snapshot().entry().toString(),
                                 ai.loomspan.api.SkillContractStage.INPUT_SCHEMA, "Skill input must not be null.", List.of()));
-            return prepareMap(captured, captured.snapshot().entry().toString(), objectMapper.convertValue(input, MAP_TYPE));
+            return prepareMap(captured, captured.snapshot().entry().toString(), admissionMapper().convertValue(input, MAP_TYPE));
         }
         catch (AccessDeniedException | SkillException ex)
         {
@@ -149,6 +149,23 @@ public class DefaultSkillTemplate implements SkillTemplate
             captured.lease().close();
             throw ex;
         }
+    }
+
+    private ObjectMapper admissionMapper()
+    {
+        var module = new tools.jackson.databind.module.SimpleModule();
+        module.addSerializer(org.springframework.core.io.Resource.class,
+                new tools.jackson.databind.ValueSerializer<org.springframework.core.io.Resource>()
+                {
+                    @Override
+                    public void serialize(org.springframework.core.io.Resource value,
+                            tools.jackson.core.JsonGenerator generator,
+                            tools.jackson.databind.SerializationContext context)
+                    {
+                        generator.writeEmbeddedObject(value);
+                    }
+                });
+        return objectMapper.rebuild().addModule(module).build();
     }
 
     PreparedInput prepareMap(String namespace, String localName, Map<String, Object> input)

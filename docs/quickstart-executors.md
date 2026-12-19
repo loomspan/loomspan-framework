@@ -218,3 +218,8 @@ references without content reads, then delivers its object unchanged. Resolve a
 selected transformed value with `invocation.resources().resolve(value)`.
 See [executor resource preparation](../agent-skills/loomspan-docs/references/skill-authoring/executor-skills.md#resource-input-preparation)
 for the complete receiving schema and transform example.
+
+For durable binary output, copy bytes into application-owned storage while the
+executor is active and return the resulting provider identifier. A bare `ref://`
+result is exact text and grants no access after execution. Public composition is
+exercised by `BinaryResourceWorkflowIntegrationTest`.

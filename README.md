@@ -669,6 +669,12 @@ String consume(SkillResources resources, UploadRequest upload) throws IOExceptio
 }
 ```
 
+Object input admission preserves nested Spring `Resource` leaves through records,
+DTOs, maps, lists and arrays. Validation and pending or released handoffs do not
+read their content. Keep host bytes stable and available until execution finishes;
+Loomspan does not delete the originals. `BinaryResourceAdmissionIntegrationTest`
+verifies Object and Map entry points and deferred execution.
+
 Repeatable host resources requested as `SkillResource` register lazily during
 authorized execution without reading content or copying bytes. Keep the host bytes
 stable and available. `InputStreamResource` subclasses and resources reporting
