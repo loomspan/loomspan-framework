@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.*;
 class SharedJavaDiscoveryInvocationTest
 {
     static final SkillExecutorInvocation INPUT = ai.loomspan.internal.core.ExecutorInvocations.create(Map.of("value", "input"),
-            Map.of("value", "skill"), Map.of("value", "executor"), java.util.Map.of(), "sales-create", "generation", "consumer-generation", () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class));
+            Map.of("value", "skill"), Map.of("value", "executor"), java.util.Map.of(), "sales-create", "generation", "consumer-generation", () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class), org.mockito.Mockito.mock(ai.loomspan.api.SkillResources.class));
 
     static SkillMethodBeanPostProcessor process(Object bean)
     {
@@ -78,6 +78,54 @@ class SharedJavaDiscoveryInvocationTest
         bean.failure = null; bean.value = new BrokenResult();
         assertThatThrownBy(invoke::get).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Failed to serialize").hasCauseInstanceOf(tools.jackson.core.JacksonException.class);
+    }
+
+    @ParameterizedTest @ValueSource(booleans={false,true})
+    void nestedHostReferencesDoNotReadContentOrMetadata(boolean executor) throws Exception {
+        var session=TestLoomspanSessions.withId("host-conversion","default:entry",2);
+        var vfs=new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(resourceRoot);
+        ExecutionBindingScope.callWith(TestExecutionBindings.missionBinding(session),()-> {
+            var source=new org.springframework.core.io.AbstractResource() {
+                public String getDescription(){return "host";}
+                public java.io.InputStream getInputStream(){throw new AssertionError("content read");}
+                public long contentLength(){throw new AssertionError("length read");}
+            };
+            var resource=vfs.register(session,source,"/host");
+            var bean=new Results(); bean.value=Map.of("nested",List.of(resource));
+            assertThat(invocation(process(bean),executor).get()).isEqualTo("{\"nested\":[\""+resource.reference()+"\"]}");
+            return null;
+        });
+        session.resourceLifetime().close();
+    }
+
+    record ResourceEnvelope(Object reportValue) {}
+    static class ResourceDto { private final Object value; ResourceDto(Object value) { this.value=value; } public Object getReportValue() { return value; } }
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path resourceRoot;
+    @ParameterizedTest @ValueSource(booleans={false,true})
+    void resourcesUseSharedConversionAndApplicationNaming(boolean executor) throws Exception {
+        var session=TestLoomspanSessions.withId("conversion", "default:entry",2);
+        var authority=new ai.loomspan.internal.vfs.ResourceInvocation(java.util.List.of(session.resourceLifetime()));
+        var service=new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(resourceRoot).resources(session,authority);
+        var resource=service.create("reports/April Invoice.pdf",null,out->out.write(1));
+        String ref=resource.reference(); var bean=new Results();
+        for(boolean annotations:java.util.List.of(true,false)) {
+            var mapper=tools.jackson.databind.json.JsonMapper.builder()
+                    .configure(tools.jackson.databind.MapperFeature.USE_ANNOTATIONS,annotations)
+                    .propertyNamingStrategy(tools.jackson.databind.PropertyNamingStrategies.SNAKE_CASE).build();
+            var factory=new DefaultListableBeanFactory();factory.registerSingleton("applicationBean",bean);
+            var processor=SkillMethodBeanPostProcessor.create(mapper,mapper);processor.setBeanFactory(factory);
+            processor.postProcessAfterInitialization(bean,"applicationBean");var invoke=invocation(processor,executor);
+            bean.value=resource;assertThat(invoke.get()).isEqualTo(ref);
+            bean.value=ref;assertThat(invoke.get()).isEqualTo(ref);
+            Object leaf=annotations?resource:ref;
+            for(Object nested:java.util.List.of(new ResourceEnvelope(leaf),new ResourceDto(leaf),java.util.Map.of("report_value",leaf),java.util.List.of(leaf),new Object[]{leaf})) {
+                bean.value=nested;String json=invoke.get();assertThat(json).contains(ref);
+                if(nested instanceof ResourceEnvelope || nested instanceof ResourceDto) assertThat(json).contains("report_value");
+            }
+        }
+        authority.close();bean.value=resource;
+        assertThatThrownBy(invocation(process(bean),executor)::get).isInstanceOf(IllegalStateException.class);
+        session.resourceLifetime().close();
     }
 
     static class Results

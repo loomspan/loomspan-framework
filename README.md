@@ -507,12 +507,13 @@ from the same revision as the runtime. The first production release will be `1.0
 The supported Java API is the closed allowlist in `ai.loomspan.api` and the exact v1 executor types in
 `ai.loomspan.api.extensions.v1`, summarized
 in the [public API reference](agent-skills/loomspan-docs/references/java-api/compatibility-and-boundaries.md).
-It contains 32 public top-level types, including `SkillInvocationResult`,
+It contains 35 public top-level types, including `SkillInvocationResult`,
 `SkillAccessDeniedException`, `SkillExecutor`, the
 Framework-created `SkillExecutorInvocation` class and `ExecutorDiagnostics` capability, `RecoverableSkillException`, `PlannerInabilityException`, `SkillFailureDiagnosis`, `SkillContractStage`, and `SkillContractIssue`. Java callable
 methods and reference-only executors share discovery and proxy invocation. Successful
-null/void results become empty text, Strings remain exact, and other results become
-JSON; failures propagate. Only designated `RecoverableSkillException` failures become
+null/void results become empty text, Strings remain exact, direct `SkillResource`
+results become bare reference text, and other results become JSON; failures propagate.
+Only designated `RecoverableSkillException` failures become
 failed-call feedback in standard tool calling, after failed recording and with the
 exact application message. Direct invocation and explicit steps still throw;
 ordinary application wrappers remain terminal. Feedback earns no successful-result
@@ -613,3 +614,36 @@ unavailable evidence remains unavailable. These totals are not total application
 request counts or billing totals.
 
 An executor-authored diagnostic with error severity can accompany a successful invocation. Use the invocation result or thrown exception to determine the outcome.
+
+## Invocation-scoped binary resources
+
+Executor methods obtain `SkillResources` from `invocation.resources()`.
+Create content with `create(path, contentType, input)` or
+`create(path, contentType, output -> { output.write(bytes); })`.
+Both forms return `SkillResource` and throw `IOException`. Path and content type
+may be null. The caller owns the input stream; the Framework owns the output,
+which is usable only during the writer callback.
+
+`resolve(Object)` accepts a complete published session reference or a live
+Framework handle from the same session. Invalid, unknown, foreign and expired
+values fail. The captured service works in helper threads while its invocation
+is active. Each handle and opened reader expires when that invocation exits.
+A later executor in the same live session resolves reference text with fresh
+authority. A returned reference or session ID grants no post-execution access.
+Persist bytes to application-owned storage during execution when needed later.
+
+`SkillResource` extends Spring `Resource`: independent input streams, length,
+nullable filename, content type, checked SHA-256 access and deliberate inherited
+byte/string buffering are supported. File, file-path, URI, URL and relative
+lookup are unavailable; descriptions contain reference identity only.
+
+Both Java roles return a direct resource or reference string as exact unquoted
+text. Nested resources use `@JsonValue` with the application mapper and naming
+strategy. With annotations disabled, supply explicit nested reference strings.
+An ordinary Spring Resource has no implicit reference result semantics.
+Callable method resource-service injection is unavailable. For untransformed
+generic executor inputs, whole references resolve recursively through maps,
+lists and arrays. Explicit input schemas retain their declared selection rules.
+
+Evidence: `InvocationSkillResourcesTest`, `ExecutorResourceIntegrationTest`,
+`SharedJavaDiscoveryInvocationTest` and `LoomspanPublicSurfaceArchitectureTest`.

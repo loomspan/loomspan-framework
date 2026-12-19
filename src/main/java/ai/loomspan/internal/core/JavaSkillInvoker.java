@@ -33,6 +33,7 @@ final class JavaSkillInvoker
         catch (InvocationTargetException ex) { throw SkillFailurePolicy.propagate(ex); }
         catch (IllegalAccessException ex) { throw new IllegalStateException("Cannot invoke Java declaration '" + name + "'", ex); }
         if (result == null) return "";
+        if (result instanceof ai.loomspan.api.SkillResource resource) return resource.reference();
         if (result instanceof String text) return text;
         try { return objectMapper.writeValueAsString(result); }
         catch (JacksonException ex) { throw new IllegalStateException("Failed to serialize Java skill result for " + name, ex); }

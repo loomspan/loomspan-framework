@@ -9,8 +9,8 @@ coverage: source-verified
 
 ## Supported Surface
 
-Application code MAY depend on the thirty-two types in the closed
-allowlist, comprising thirty types in `ai.loomspan.api`, plus exactly the invocation
+Application code MAY depend on the thirty-five types in the closed
+allowlist, comprising thirty-three types in `ai.loomspan.api`, plus exactly the invocation
 and diagnostic capability in `ai.loomspan.api.extensions.v1`:
 
 | Type | Supported purpose |
@@ -28,6 +28,7 @@ and diagnostic capability in `ai.loomspan.api.extensions.v1`:
 | `SkillValidationIssue` | Inspect structured draft diagnostics |
 | `ValidatedSkill` | Read a proposed callable's namespace, local name, qualified name and public kind |
 | `PreparedSkillUpdate` | Read a frozen candidate's ID and catalog and close it if unused |
+| `SkillResources`, `SkillResource`, `ResourceWriter` | Invocation-scoped executor binary creation, resolution and read-only access |
 | `SkillCatalog` | Discover an immutable immutable namespace generation catalog, acquired explicitly or from a prepared candidate |
 | `SkillDescriptor` | Read a registered skill's namespace, local name, qualified name and exact tool schema |
 | `SkillKind` | Distinguish YAML and JAVA registrations |
@@ -111,7 +112,7 @@ view.
 
 `LoomspanPublicSurfaceArchitectureTest` protects these boundaries:
 
-- the API packages contain exactly the thirty-two allowlisted public top-level types;
+- the API packages contain exactly the thirty-five allowlisted public top-level types;
 - the separately classified `autoconfigure` types are framework integration,
   not application API;
 - every externally accessible Loomspan top-level type is classified;
@@ -125,3 +126,5 @@ view.
 - `ai/loomspan/api/package-info.java` states the supported package boundary.
 - Root `AGENTS.md` records the repository's compatibility policy.
 - Root `README.md`, under “Explore further,” gives the consumer-facing summary.
+
+`SkillResources`, `SkillResource` and `ResourceWriter` are supported top-level types in `ai.loomspan.api`. The invocation resource accessor exposes only these supported contracts.

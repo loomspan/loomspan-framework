@@ -23,13 +23,14 @@ public final class SkillExecutorInvocation
     private final String skillName;
     private final String executorConfigGenerationId;
     private final String consumerConfigGenerationId;
+    private final ai.loomspan.api.SkillResources resources;
     private final ExecutorDiagnostics diagnostics;
     private final BooleanSupplier cancelled;
     private final Supplier<Optional<Duration>> remaining;
 
     private SkillExecutorInvocation(Map<String, Object> input, Map<String, Object> skillConfig,
             Map<String, Object> executorConfig, Map<String, Object> consumerExecutorConfig, String skillName, String executorConfigGenerationId, String consumerConfigGenerationId,
-            BooleanSupplier cancelled, Supplier<Optional<Duration>> remaining, ExecutorDiagnostics diagnostics)
+            BooleanSupplier cancelled, Supplier<Optional<Duration>> remaining, ExecutorDiagnostics diagnostics, ai.loomspan.api.SkillResources resources)
     {
         Objects.requireNonNull(input, "input must not be null");
         Objects.requireNonNull(skillConfig, "skillConfig must not be null");
@@ -48,10 +49,13 @@ public final class SkillExecutorInvocation
         this.consumerExecutorConfig = ImmutableContainers.copyMap(consumerExecutorConfig);
         this.skillName = skillName;
         this.executorConfigGenerationId = executorConfigGenerationId;
+        this.resources = Objects.requireNonNull(resources);
         this.diagnostics = Objects.requireNonNull(diagnostics);
         this.cancelled = Objects.requireNonNull(cancelled);
         this.remaining = Objects.requireNonNull(remaining);
     }
+
+    public ai.loomspan.api.SkillResources resources() { return resources; }
 
     public Map<String, Object> input() { return input; }
     public Map<String, Object> skillConfig() { return skillConfig; }

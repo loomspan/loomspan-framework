@@ -27,6 +27,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LoomspanPublicSurfaceArchitectureTest
 {
     private static final Set<String> API_TYPES = Set.of(
+            "ai.loomspan.api.SkillResources",
+            "ai.loomspan.api.SkillResource",
+            "ai.loomspan.api.ResourceWriter",
             "ai.loomspan.api.SkillTemplate",
             "ai.loomspan.api.SkillInvocationResult",
             "ai.loomspan.api.SkillAccessDeniedException",
@@ -328,7 +331,6 @@ class LoomspanPublicSurfaceArchitectureTest
             Map.entry("ai.loomspan.internal.vfs.DefaultRefResolver", "Public only for Java collaboration between distinct internal subsystem packages."),
             Map.entry("ai.loomspan.internal.vfs.RefResolver", "Public only for Java collaboration between distinct internal subsystem packages."),
             Map.entry("ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem", "Public only for Java collaboration between distinct internal subsystem packages."),
-            Map.entry("ai.loomspan.internal.vfs.ResourceWriter", "Public only for Java collaboration between distinct internal subsystem packages."),
             Map.entry("ai.loomspan.internal.vfs.StoredResource", "Public only for Java collaboration between distinct internal subsystem packages."),
             Map.entry("ai.loomspan.internal.vfs.ResourceInvocation", "Public only for resource authority coordination between execution lifecycle and internal storage packages."),
             Map.entry("ai.loomspan.internal.vfs.VirtualFileSystem", "Public only for Java collaboration between distinct internal subsystem packages."));

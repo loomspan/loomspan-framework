@@ -24,19 +24,19 @@ public final class ExecutorInvocations
             return MethodHandles.privateLookupIn(SkillExecutorInvocation.class, MethodHandles.lookup())
                     .findConstructor(SkillExecutorInvocation.class, MethodType.methodType(void.class,
                             Map.class, Map.class, Map.class, Map.class, String.class, String.class, String.class,
-                            BooleanSupplier.class, Supplier.class, ExecutorDiagnostics.class));
+                            BooleanSupplier.class, Supplier.class, ExecutorDiagnostics.class, ai.loomspan.api.SkillResources.class));
         }
         catch (ReflectiveOperationException failure) { throw new ExceptionInInitializerError(failure); }
     }
 
     public static SkillExecutorInvocation create(Map<String, Object> input, Map<String, Object> skillConfig,
             Map<String, Object> executorConfig, Map<String, Object> consumerExecutorConfig, String skillName, String executorConfigGenerationId, String consumerConfigGenerationId,
-            BooleanSupplier cancelled, Supplier<Optional<Duration>> remaining, ExecutorDiagnostics diagnostics)
+            BooleanSupplier cancelled, Supplier<Optional<Duration>> remaining, ExecutorDiagnostics diagnostics, ai.loomspan.api.SkillResources resources)
     {
         try
         {
             return (SkillExecutorInvocation) CONSTRUCTOR.invokeExact(input, skillConfig, executorConfig, consumerExecutorConfig,
-                    skillName, executorConfigGenerationId, consumerConfigGenerationId, cancelled, remaining, diagnostics);
+                    skillName, executorConfigGenerationId, consumerConfigGenerationId, cancelled, remaining, diagnostics, resources);
         }
         catch (RuntimeException | Error failure) { throw failure; }
         catch (Throwable failure) { throw new IllegalStateException("Cannot construct executor invocation", failure); }

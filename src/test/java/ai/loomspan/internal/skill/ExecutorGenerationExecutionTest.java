@@ -81,7 +81,10 @@ class ExecutorGenerationExecutionTest {
         try (var workers = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
             var coordinator = new ExecutionCoordinator(modelFactory, mock(ai.loomspan.internal.runtime.tool.ToolSurfaceService.class),
                     mock(ai.loomspan.internal.runtime.tool.CapabilityBindingFactory.class), engine, engine, state,
-                    new ai.loomspan.internal.security.DefaultAccessGuard(), (value, current) -> "ref://file".equals(value) ? resource : value,
+                    new ai.loomspan.internal.security.DefaultAccessGuard(), new ai.loomspan.internal.vfs.RefResolver() {
+                        public Object resolveArgument(Object value, ai.loomspan.internal.core.LoomspanSession current) { return "ref://file".equals(value) ? resource : value; }
+                        public ai.loomspan.api.SkillResources resources(ai.loomspan.internal.core.LoomspanSession current) { return mock(ai.loomspan.api.SkillResources.class); }
+                    },
                     new ai.loomspan.internal.security.ScopedAuthentication(null),
                     new ai.loomspan.internal.runtime.MissionWorkExecutor(state, java.time.Duration.ofSeconds(5), workers,
                             new ai.loomspan.internal.runtime.usage.NoOpSessionUsageService()));

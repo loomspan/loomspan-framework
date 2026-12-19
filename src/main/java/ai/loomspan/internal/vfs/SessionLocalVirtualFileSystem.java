@@ -1,4 +1,5 @@
 package ai.loomspan.internal.vfs;
+import ai.loomspan.api.ResourceWriter;
 
 import ai.loomspan.internal.core.LoomspanSession;
 import org.springframework.core.io.Resource;
@@ -41,8 +42,10 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
 
     @Override public Resource resolve(LoomspanSession session, VfsRef ref)
     {
+        return resolve(session, ref, ai.loomspan.internal.core.ExecutionBindingScope.requireResources(session));
+    }
+    StoredResource resolve(LoomspanSession session, VfsRef ref, ResourceInvocation invocation) {
         Objects.requireNonNull(session); Objects.requireNonNull(ref);
-        ResourceInvocation invocation = ai.loomspan.internal.core.ExecutionBindingScope.requireResources(session);
         try { invocation.requireActive(); } catch (IOException ex) { throw new UncheckedIOException(ex); }
         VfsRef.validate(ref.relativePath());
         Store store = stores.get(session);
@@ -67,6 +70,18 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         throw new IllegalArgumentException("Unknown ref '" + ref.raw() + "' for session '" + session.getSessionId() + "'");
     }
 
+    public ai.loomspan.api.SkillResources resources(LoomspanSession session, ResourceInvocation invocation) {
+        return new InvocationSkillResources(this, session, invocation);
+    }
+    StoredResource resolveHandle(LoomspanSession session, StoredResource handle, ResourceInvocation invocation) {
+        String reference = handle.reference();
+        Store store = stores.get(session);
+        StoredResource registered = null;
+        if (store != null) synchronized (store) { registered = store.published.get(VfsRef.parse(reference).relativePath()); }
+        if (registered == null || !registered.sameContent(handle)) throw new IllegalArgumentException("Foreign framework resource " + reference);
+        try { return session.resourceLifetime().commit(() -> invocation.commit(() -> { handle.reference(); return handle.view(invocation); })); }
+        catch (IOException ex) { throw new UncheckedIOException(ex); }
+    }
     UUID nextIdentity() { return UUID.randomUUID(); }
     @Override public StoredResource register(LoomspanSession session, Resource source, String fieldPath) throws IOException {
         Objects.requireNonNull(session); Objects.requireNonNull(source);
@@ -103,8 +118,10 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
 
     @Override public StoredResource create(LoomspanSession session, String path, String contentType, ResourceWriter writer) throws IOException
     {
+        return create(session, path, contentType, writer, ai.loomspan.internal.core.ExecutionBindingScope.requireResources(session));
+    }
+    StoredResource create(LoomspanSession session, String path, String contentType, ResourceWriter writer, ResourceInvocation invocation) throws IOException {
         Objects.requireNonNull(session); Objects.requireNonNull(writer);
-        ResourceInvocation invocation = ai.loomspan.internal.core.ExecutionBindingScope.requireResources(session);
         invocation.requireActive();
         session.resourceLifetime().requireActive();
         boolean unnamed = path == null;
@@ -197,7 +214,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
                 synchronized (store) { store.claimed.remove(identity.relativePath()); }
             }
             if (unnamed && !created && ex instanceof FileAlreadyExistsException && ex.getSuppressed().length == 0)
-                return create(session, null, contentType, writer);
+                return create(session, null, contentType, writer, invocation);
             throw ex;
         }
         } finally { if (!transferred) settled(session, store); }

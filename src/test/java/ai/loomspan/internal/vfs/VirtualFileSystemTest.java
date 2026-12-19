@@ -1,4 +1,5 @@
 package ai.loomspan.internal.vfs;
+import ai.loomspan.api.ResourceWriter;
 
 import ai.loomspan.internal.core.LoomspanSession;
 import org.junit.jupiter.api.Test;

@@ -6,6 +6,8 @@ import java.util.Map;
 
 public interface RefResolver
 {
+    default ai.loomspan.api.SkillResources resources(LoomspanSession session) { throw new UnsupportedOperationException("Resolver has no resource service"); }
+
     Object resolveArgument(Object value, LoomspanSession session);
 
     @SuppressWarnings("unchecked")

@@ -26,6 +26,9 @@ allowlist in
 `src/test/java/ai/loomspan/architecture/LoomspanPublicSurfaceArchitectureTest.java`.
 The allowlist currently contains only:
 
+- `SkillResources`
+- `SkillResource`
+- `ResourceWriter`
 - `SkillTemplate`
 - `SkillInvocationHandoff`
 - `AdmittedSkillInvocation`
@@ -59,7 +62,7 @@ The allowlist currently contains only:
 - `SkillContractStage`
 - `SkillContractIssue`
 
-The thirty-two supported types comprise thirty in `ai.loomspan.api` and
+The thirty-five supported types comprise thirty-three in `ai.loomspan.api` and
 exactly `SkillExecutorInvocation` and `ExecutorDiagnostics` in
 `ai.loomspan.api.extensions.v1`. Arbitrary types in that package are not approved. A Java
 `public` modifier does not make any other Loomspan type supported API. Read
@@ -103,7 +106,8 @@ Run the complete executor quickstart (`docs/quickstart-executors.md` in the matc
 
 | Topic | Coverage | Notes |
 | --- | --- | --- |
-| Supported public types | Source-verified | Exact thirty-two-type allowlist, selected v1 types and package boundaries |
+| Invocation-scoped resources | Source-verified | `InvocationSkillResourcesTest`, `ExecutorResourceIntegrationTest` and `SharedJavaDiscoveryInvocationTest` cover executor creation/resolution, lifetime and shared Java result conversion. |
+| Supported public types | Source-verified | Exact thirty-five-type allowlist, selected v1 types and package boundaries |
 | Catalog and pre-checks | Source-verified | Explicit namespace acquisition, reusable namespace/localName metadata with derived qualifiedName (ApplicationApiValueTest and PortableDeclarationIdentityIntegrationTest), local-only catalog lookup and explicit pair invoke/validate/handoff (DefaultSkillCatalogTest and SkillReachableAdmissionTest), malformed/missing lookup, candidate IDs and exact optional publication labels, active namespace registry and removal; fresh reachable admission and temporary validation are covered by SkillReachableAdmissionTest; shared composed executor entry/filter/dispatch checks are covered by `SharedDeclarativeAuthorizationIntegrationTest` |
 | Two-stage skill updates | Source-verified | Complete skill and execution candidate, candidate-wide Environment or copied exact-map variable markers, frozen generation, exact host-owned publication label, process-local ID, one-shot publication, candidate disposal, safe retirement callback, and application-owned readiness and cleanup. Executor namespace IDs can key application-owned resources through existing retirement listeners; shutdown remains application-owned. `PortableDeclarationIdentityIntegrationTest#suppliedLabelsRemainExactThroughValidationAndPreparation` verifies exact diagnostic labels with normal and explicit-map preparation; `StartupSkillPathTest` verifies loader-owned filesystem, classpath and JAR path checks. |
 | Skill invocation | Source-verified | Explicit namespace/localName invocation and atomic single-use handoff with captured generation ID, exact result text and root session ID. `ApplicationApiValueTest`, `DefaultSkillTemplateTest` and `SupportedSurfaceIntegrationTest` cover signatures, values, optional mapping and caller identity; `SkillReachableAdmissionTest` covers admission. |

@@ -35,7 +35,7 @@ class VersionedExecutorInvocationTest
     {
         var cancelled = new java.util.concurrent.atomic.AtomicBoolean();
         var remaining = new java.util.concurrent.atomic.AtomicReference<Optional<Duration>>(Optional.empty());
-        var call = ExecutorInvocations.create(Map.of(), Map.of(), Map.of(), java.util.Map.of(), "default-leaf", "generation", "consumer-generation", cancelled::get, remaining::get, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class));
+        var call = ExecutorInvocations.create(Map.of(), Map.of(), Map.of(), java.util.Map.of(), "default-leaf", "generation", "consumer-generation", cancelled::get, remaining::get, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class), org.mockito.Mockito.mock(ai.loomspan.api.SkillResources.class));
         assertThat(SkillExecutorInvocation.class.getMethod("consumerConfigGenerationId").getReturnType()).isEqualTo(String.class);
         assertThat(call.isCancelled()).isFalse();
         assertThat(call.remainingTime()).isEmpty();

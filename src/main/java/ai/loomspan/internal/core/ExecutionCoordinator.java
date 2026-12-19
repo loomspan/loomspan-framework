@@ -191,7 +191,7 @@ public class ExecutionCoordinator
                                 rawResult = binding.registration().invoker().apply(ExecutorInvocations.create(
                                         executorInput, definition.config(), binding.configuration(), binding.consumerConfiguration(), skillName, binding.generationId(),
                                         parentBinding.snapshot().generation(definition.identity().namespace()).id(),
-                                        mission.lifecycle()::isCancelled, mission.lifecycle()::remainingExecutionTime, diagnostics));
+                                        mission.lifecycle()::isCancelled, mission.lifecycle()::remainingExecutionTime, diagnostics, refResolver.resources(session)));
                             }
                             finally { diagnostics.close(); }
                             return publishExecutorResult(definition, capturedBinding, frame, rawResult, topLevelInvocation);

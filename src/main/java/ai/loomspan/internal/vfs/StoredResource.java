@@ -5,7 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /** Shared metadata and repeatable read-only access to a published resource. */
-public final class StoredResource extends AbstractResource
+public final class StoredResource extends AbstractResource implements ai.loomspan.api.SkillResource
 {
     @FunctionalInterface
     interface Opener { InputStream open() throws IOException; }
@@ -69,6 +69,12 @@ public final class StoredResource extends AbstractResource
     }
     @Override public boolean exists() { requireActive(); return true; }
     @Override public boolean isReadable() { requireActive(); return true; }
+    @Override public boolean isFile() { return false; }
+    @Override public java.io.File getFile() throws IOException { throw new java.io.FileNotFoundException(reference); }
+    @Override public java.nio.file.Path getFilePath() throws IOException { throw new java.io.FileNotFoundException(reference); }
+    @Override public java.net.URI getURI() throws IOException { throw new java.io.FileNotFoundException(reference); }
+    @Override public java.net.URL getURL() throws IOException { throw new java.io.FileNotFoundException(reference); }
+    @Override public org.springframework.core.io.Resource createRelative(String path) throws IOException { throw new java.io.FileNotFoundException(reference); }
     @Override public String getDescription() { return reference; }
     @Override public InputStream getInputStream() throws IOException
     {

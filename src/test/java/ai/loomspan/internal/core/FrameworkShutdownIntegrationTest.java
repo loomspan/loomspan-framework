@@ -1,4 +1,5 @@
 package ai.loomspan.internal.core;
+import ai.loomspan.api.ResourceWriter;
 
 import ai.loomspan.api.SkillKind;
 import org.junit.jupiter.api.Test;
@@ -69,7 +70,7 @@ class FrameworkShutdownIntegrationTest
             try {
                 ExecutionBindingScope.callWith(binding, () -> {
                     reader.set(vfs.create(session, "published", null, output -> output.write(1)).getInputStream());
-                    ai.loomspan.internal.vfs.ResourceWriter callback = output -> {
+                    ai.loomspan.api.ResourceWriter callback = output -> {
                         writer.set(output); entered.countDown();
                         boolean done = false;
                         while (!done) try { done = release.await(5, TimeUnit.SECONDS); }

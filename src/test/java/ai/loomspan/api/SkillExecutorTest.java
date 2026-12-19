@@ -40,7 +40,7 @@ class SkillExecutorTest
         var nested = new LinkedHashMap<Object, Object>(); nested.put(null, null); nested.put("leaf", leaf);
         var list = new ArrayList<>(Arrays.asList(nested, null, resource, array, set));
         var source = new LinkedHashMap<String, Object>(); source.put("list", list); source.put(null, null);
-        var invocation = ai.loomspan.internal.core.ExecutorInvocations.create(source, source, source, source, "  sales-create  ", " generation ", " consumer-generation ", () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class));
+        var invocation = ai.loomspan.internal.core.ExecutorInvocations.create(source, source, source, source, "  sales-create  ", " generation ", " consumer-generation ", () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class), org.mockito.Mockito.mock(ai.loomspan.api.SkillResources.class));
         assertThat(invocation.consumerConfigGenerationId()).isEqualTo(" consumer-generation ");
         source.clear(); list.clear(); nested.clear();
         assertThat(invocation.skillName()).isEqualTo("  sales-create  ");
@@ -70,7 +70,7 @@ class SkillExecutorTest
         var consumer = new LinkedHashMap<String,Object>(); consumer.put("same", "consumer");
         var nested = new LinkedHashMap<Object,Object>(); nested.put(3, null); nested.put("Case.Dot", new java.math.BigDecimal("2.50"));
         consumer.put("nested", nested); consumer.put("empty", List.of());
-        var call = ai.loomspan.internal.core.ExecutorInvocations.create(input, skill, owner, consumer, "default-leaf", "generation", "consumer-generation", () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class));
+        var call = ai.loomspan.internal.core.ExecutorInvocations.create(input, skill, owner, consumer, "default-leaf", "generation", "consumer-generation", () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class), org.mockito.Mockito.mock(ai.loomspan.api.SkillResources.class));
         input.clear(); skill.clear(); owner.clear(); consumer.clear(); nested.clear();
         assertThat(call.input()).containsEntry("same", "input");
         assertThat(call.skillConfig()).containsEntry("same", "skill");
@@ -82,7 +82,7 @@ class SkillExecutorTest
         consumer.put("cycle", consumer);
         assertThatThrownBy(() -> ai.loomspan.internal.core.ExecutorInvocations.create(Map.of(), Map.of(), Map.of(), consumer,
                 "default-leaf", "generation", "consumer-generation", () -> false, java.util.Optional::empty,
-                org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class))).isInstanceOf(IllegalArgumentException.class);
+                org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class), org.mockito.Mockito.mock(ai.loomspan.api.SkillResources.class))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test void requiresAllComponentsAndNonblankMetadata()
@@ -92,16 +92,16 @@ class SkillExecutorTest
             int field = index;
             assertThatThrownBy(() -> ai.loomspan.internal.core.ExecutorInvocations.create(field == 0 ? null : Map.of(),
                     field == 1 ? null : Map.of(), field == 2 ? null : Map.of(), field == 3 ? null : Map.of(),
-                    field == 4 ? null : "sales-create", field == 5 ? null : "generation", field == 6 ? null : "consumer-generation", () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class)))
+                    field == 4 ? null : "sales-create", field == 5 ? null : "generation", field == 6 ? null : "consumer-generation", () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class), org.mockito.Mockito.mock(ai.loomspan.api.SkillResources.class)))
                     .isInstanceOf(NullPointerException.class);
         }
 
         for (String blank : List.of("", " \t\n"))
         {
-            assertThatThrownBy(() -> ai.loomspan.internal.core.ExecutorInvocations.create(Map.of(), Map.of(), Map.of(), java.util.Map.of(), blank, "g", "consumer-generation", () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class)))
+            assertThatThrownBy(() -> ai.loomspan.internal.core.ExecutorInvocations.create(Map.of(), Map.of(), Map.of(), java.util.Map.of(), blank, "g", "consumer-generation", () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class), org.mockito.Mockito.mock(ai.loomspan.api.SkillResources.class)))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> ai.loomspan.internal.core.ExecutorInvocations.create(Map.of(), Map.of(), Map.of(), java.util.Map.of(), "s", blank, "consumer", () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class))).isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> ai.loomspan.internal.core.ExecutorInvocations.create(Map.of(), Map.of(), Map.of(), java.util.Map.of(), "s", "owner", blank, () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class)))
+            assertThatThrownBy(() -> ai.loomspan.internal.core.ExecutorInvocations.create(Map.of(), Map.of(), Map.of(), java.util.Map.of(), "s", blank, "consumer", () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class), org.mockito.Mockito.mock(ai.loomspan.api.SkillResources.class))).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> ai.loomspan.internal.core.ExecutorInvocations.create(Map.of(), Map.of(), Map.of(), java.util.Map.of(), "s", "owner", blank, () -> false, java.util.Optional::empty, org.mockito.Mockito.mock(ai.loomspan.api.extensions.v1.ExecutorDiagnostics.class), org.mockito.Mockito.mock(ai.loomspan.api.SkillResources.class)))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
