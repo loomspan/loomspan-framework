@@ -17,6 +17,10 @@ ticket-led fast-track or direct change.
 
 Before editing in either plan-led or ticket-led execution:
 
+- Apply [Architectural drift](shared/automation-protocol.md#architectural-drift)
+  before editing, when refining the design and against the final diff.
+  A local refinement may proceed. Material expansion
+  requires a developer decision before implementation continues.
 - Read repository instructions and inspect Git status and the relevant diff,
   including staged and untracked changes. Existing changes belong to the
   developer unless clearly identified as this ticket's work.
@@ -125,7 +129,7 @@ label unrun checks NOT RUN, and carry optional developer checks from the
 governing ticket or plan into `OPTIONAL_DEVELOPER_CHECKS`. Persist newly found
 observations in that artifact before reporting them; ticket-led work uses
 `Execution notes`. Optional observations do not replace required verification.
-For full and fast-track, the fresh Step 5 review establishes final completion.
+For full and fast-track, the fresh Step 6 review establishes final completion.
 Direct has no independent review; state that reduced assurance explicitly.
 
 ## If You Get Stuck
@@ -138,6 +142,11 @@ When something isn't working as expected:
 Use sub-agents or deep research steps sparingly - mainly for targeted debugging or exploring unfamiliar territory.
 
 ## Resuming Work
+
+If the design changed after implementation began, reconcile the affected
+existing work against the revised plans before relying on completion
+markers. Remove superseded machinery and repeat invalidated verification
+as the revised plans require.
 
 If the plan has existing checkmarks:
 - Trust that completed work is done

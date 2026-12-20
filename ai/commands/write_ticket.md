@@ -4,9 +4,13 @@ description: Write a ticket with durable intent and an advisory execution profil
 
 # Writing a Loomspan Ticket
 
-A ticket is the input to `0_run_pipeline.md`. It should explain the result the developer wants, not duplicate the research, implementation planning, test planning, implementation, or review performed by the five pipeline steps.
+A ticket is the input to `0_run_pipeline.md`. It should explain the result the developer wants, not duplicate the research, implementation planning, test planning, implementation, or review performed by the six pipeline steps.
 
 Keep tickets direct. The pipeline can discover code structure, existing tests, implementation patterns, affected files, and verification commands from the repository.
+
+Leave `Accepted Architectural Complexity` absent on new tickets. The developer
+can request it separately through `review_ticket.md`. Preserve an existing
+agreement when editing a ticket. Never extend it by inference.
 
 ## Conversational Handoff
 
@@ -108,14 +112,15 @@ by the ticket.
 
 Do not make the ticket author reproduce work owned by later steps. The full
 route assigns the following responsibilities; light routes move the necessary
-targeted investigation and verification into Step 4, without requiring skipped
-artifacts, and fast-track retains Step 5:
+targeted investigation and verification into Step 5, without requiring skipped
+artifacts, and fast-track retains Step 6:
 
 - Step 1 locates and documents the current implementation, consumers, tests, fixtures, and relevant history.
 - Step 2 turns the ticket's requirements and deliberate implementation decisions into a detailed plan, choosing the implementation details the ticket leaves open and analyzing compatibility impact.
 - Step 3 designs test coverage, selects test locations and fixtures, finds the correct commands, and defines exit criteria.
-- Step 4 implements the plans and runs their verification.
-- Step 5 independently reviews the result, fixes any actionable findings and re-reviews until it believes the work is clean, then repeats in a fresh context whenever fixes were applied. The final fresh review reruns appropriate verification and maps acceptance criteria to evidence.
+- Step 4 independently reviews the proposed architecture in both plans against the ticket and any developer-accepted boundaries.
+- Step 5 implements the plans and runs their verification.
+- Step 6 independently reviews the result, fixes any actionable findings and re-reviews until it believes the work is clean, then repeats in a fresh context whenever fixes were applied. The final fresh review reruns appropriate verification and maps acceptance criteria to evidence.
 
 Exact source anchors, test cases, and verification commands therefore belong in a ticket only when they express a real constraint or save important context—not as required ceremony.
 
@@ -181,7 +186,7 @@ sufficient.>
 
 ## Execution profile
 
-- **Recommended:** <Full 5-Step Pipeline | Fast-Track 2-Step Pipeline — Implementation & Review | Direct Implementation — No Independent Review>
+- **Recommended:** <Full 6-Step Pipeline | Fast-Track 2-Step Pipeline — Implementation & Review | Direct Implementation — No Independent Review>
 - **Confidence:** high | medium | low
 - **Rationale:** <Why the known intent and risk support this profile.>
 - **Reassessment triggers:** <Current-checkout discoveries that should change

@@ -45,6 +45,7 @@ When this command is invoked:
    - If discovered impact is broader or materially different from the note, escalate in pipeline mode rather than stretching the note
 
 3. **Respect the ticket's implementation intent**:
+   - Read any `Accepted Architectural Complexity` section. Name the existing owners and any new shared responsibilities where the plan introduces them. Respect agreed boundaries and V1 limitations. If meeting the outcome requires crossing a boundary, identify the conflict for the developer before treating the expansion as settled.
    - Treat implementation details stated as deliberate decisions, requirements, or constraints as part of the ticket's required outcome
    - Treat details clearly presented as suggestions or context as nonbinding input that may be reconsidered using repository evidence
    - If the distinction is material but unclear, resolve it from the ticket and surrounding context or escalate rather than silently reopening or hardening the decision

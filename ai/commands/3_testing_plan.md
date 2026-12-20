@@ -10,6 +10,11 @@ This command is specifically for designing tests, including specifying a failing
 
 ## Shared Protocols
 
+Respect the ticket's architectural boundaries and V1 limitations. Do not turn
+an accepted limitation into a failing test or a requirement for production
+machinery. Make any production changes needed for verification explicit so
+the independent Step 4 reviewer can assess both plans together.
+
 - Follow `ai/commands/shared/automation-protocol.md` for execution modes, pipeline judgment, `Pipeline notes`, and the Step Report you must end with. In pipeline mode this command continues in the same context as `2_create_plan.md` immediately after the implementation plan is written, and the two commands share one combined Step Report.
 - Follow `ai/commands/shared/loomspan-docs-protocol.md` for the evidence hierarchy, `loomspan-docs` skill usage, and drift classification. Inventory the matching checked-out production source, focused tests, fixtures, samples, codecs, builders, and build configuration before consulting authoring guidance.
 

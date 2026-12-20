@@ -173,6 +173,12 @@ Perform this step **before** plan-conformance validation. Select all applicable 
 
 ### Step 5: Validate requirements and plan conformance
 
+Apply [Architectural drift](shared/automation-protocol.md#architectural-drift)
+to the actual diff and again before applying fixes. Compare against the ticket
+and reviewed design even when an implementation checkpoint describes a change
+as settled. Surface material drift before editing or certifying the result.
+Do not report accepted V1 limitations as defects.
+
 After the independent review:
 
 1. Map every ticket acceptance criterion and plan success criterion to code, tests, documentation, or other executable evidence. List useful non-automatable observations separately as optional developer checks; they are not completion gates.
@@ -247,7 +253,7 @@ One fresh context owns a complete review/fix cycle:
 1. Perform the entire independent review process above before making any implementation change. Do not narrow the review to findings from a previous cycle.
 2. Review only the current repository state, ticket, and plans. Do not locate or read prior review documents; use the review number supplied by the orchestrator when naming this review's artifact.
 3. If there are no actionable findings of any priority and verification is sufficient, make no implementation changes and report `REVIEW_RESULT: clean`.
-4. If actionable findings exist, fix all of them using the mismatch and verification discipline in `4_implement_plan.md`; do not restart or expand the original implementation plan. Keep fixes within the ticket's intended outcome and avoid unrelated scope growth.
+4. If actionable findings exist, fix all of them using the mismatch and verification discipline in `5_implement_plan.md`; do not restart or expand the original implementation plan. Keep fixes within the ticket's intended outcome and avoid unrelated scope growth.
 5. If a fix requires developer intent that cannot be resolved from the ticket, `Pipeline notes`, repository, or plans, stop with `STATUS: needs-developer`, including the evidence and your recommended answer.
 6. After fixing, run the relevant verification and perform another complete review of the resulting change. Continue the review/fix loop in this context until no actionable findings remain or you need the developer or encounter an unrecoverable failure.
 7. Once the final internal review has no actionable findings and verification is sufficient, report `REVIEW_RESULT: fixes-applied` if you changed any code, tests, documentation, configuration, fixtures, plans, or other implementation artifact during this context. The orchestrator will launch another fresh context to validate your fixes.
