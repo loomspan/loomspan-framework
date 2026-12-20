@@ -145,12 +145,20 @@ and configured value.
 
 Only storage created by this backend is charged. Explicit copies charge their own
 bytes and slots; internal noncopying host registrations consume neither. Reading or sharing an existing reference does not charge again. Other engines and files
-left by prior processes do not contribute. Successful discard releases capacity
+left by prior processes do not contribute. Successful incomplete discard or terminal reclamation releases capacity
 once; failed deletion retains the unreclaimed bytes. Handles, readers and destinations
 belong to the current invocation and expire on return, failure or cancellation.
 Published content belongs to the session: another invocation resolves its own view
 without transferring the producer's authority. Creation never closes a caller-owned
 source stream.
+
+Creation publishes only after successful destination close and verification. The original
+mission's final eligibility decision under the session registry determines the outcome:
+expiry before that decision prevents publication; expiry afterward does not undo it.
+Published paths, bytes and slots remain owned until session completion. Producer
+cancellation and closing readers do not release them. Completion fences admission
+immediately and requests asynchronous reclamation; blocked physical I/O can delay
+reclamation indefinitely, and failed deletion retains measured engine capacity.
 
 Session completion fences access immediately and requests one best-effort cleanup
 of owned files and directories. Already-admitted filesystem operations and delegate

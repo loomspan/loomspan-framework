@@ -59,7 +59,7 @@ class SessionResourceStorageTest
         Files.writeString(directory().resolve("unregistered"), "secret");
         assertThatThrownBy(() -> vfs.resolve(session, "ref://unregistered")).isInstanceOf(IllegalArgumentException.class);
         var foreign = new ScopedStorageFixture(root);
-        assertThatThrownBy(() -> foreign.create(session, "foreign", null, out -> {})).isInstanceOf(FileAlreadyExistsException.class);
+        assertThatThrownBy(() -> foreign.create(TestLoomspanSessions.withId(session.getSessionId(), "default:entry", 2), "foreign", null, out -> {})).isInstanceOf(FileAlreadyExistsException.class);
         assertThat(Files.readString(directory().resolve("unregistered"))).isEqualTo("secret");
     }
 
@@ -102,6 +102,7 @@ class SessionResourceStorageTest
     {
         for (boolean closeFailure : new boolean[]{false, true})
         {
+            var session = TestLoomspanSessions.withId("owned-session", "default:entry", 2);
             var vfs = new ScopedStorageFixture(root.resolve(Boolean.toString(closeFailure)))
             {
                 @Override OutputStream openDestination(Path path) throws IOException
@@ -167,11 +168,12 @@ class SessionResourceStorageTest
         assertThatThrownBy(() -> foreign.create(session, "file", null, out -> {})).isInstanceOf(FileAlreadyExistsException.class);
         try (var children = Files.list(directory())) { assertThat(children.findAny()).isEmpty(); }
         var vfs = new ScopedStorageFixture(root.resolve("fresh"));
+        var freshSession = TestLoomspanSessions.withId("fresh-session", "default:entry", 2);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor())
         {
             var start = new CountDownLatch(1);
-            var first = executor.submit(() -> { start.await(); return vfs.create(session, "first", null, out -> out.write(1)); });
-            var second = executor.submit(() -> { start.await(); return vfs.create(session, "second", null, out -> out.write(2)); });
+            var first = executor.submit(() -> { start.await(); return vfs.create(freshSession, "first", null, out -> out.write(1)); });
+            var second = executor.submit(() -> { start.await(); return vfs.create(freshSession, "second", null, out -> out.write(2)); });
             start.countDown();
             assertThat(first.get(10, TimeUnit.SECONDS).getContentAsByteArray()).containsExactly((byte)1);
             assertThat(second.get(10, TimeUnit.SECONDS).getContentAsByteArray()).containsExactly((byte)2);
@@ -190,8 +192,9 @@ class SessionResourceStorageTest
             try { Files.createSymbolicLink(link, outside); }
             catch (IOException | UnsupportedOperationException | SecurityException ex) { Assumptions.abort("Platform cannot create links: " + ex); }
             var vfs = new ScopedStorageFixture(configured);
-            assertThatThrownBy(() -> vfs.create(session, "secret", null, out -> out.write(9))).isInstanceOf(IOException.class);
-            assertThatThrownBy(() -> vfs.resolve(session, "ref://secret")).isInstanceOf(IllegalArgumentException.class);
+            var linkSession = TestLoomspanSessions.withId(session.getSessionId(), "default:entry", 2);
+            assertThatThrownBy(() -> vfs.create(linkSession, "secret", null, out -> out.write(9))).isInstanceOf(IOException.class);
+            assertThatThrownBy(() -> vfs.resolve(linkSession, "ref://secret")).isInstanceOf(IllegalArgumentException.class);
         }
         var vfs = new ScopedStorageFixture(root.resolve("final"));
         var published = vfs.create(session, "secret", null, out -> out.write(1));

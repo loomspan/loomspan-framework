@@ -18,16 +18,21 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
 {
     private final Path rootDirectory;
     private final CapacityLedger ledger;
-    private final Map<LoomspanSession, Store> stores = Collections.synchronizedMap(new IdentityHashMap<>());
-    private static final class Store
+    public static final class Store
     {
+        private final SessionLocalVirtualFileSystem backend;
+        private final LoomspanSession session;
+        public Store(SessionLocalVirtualFileSystem backend, LoomspanSession session) {
+            this.backend = backend; this.session = session;
+        }
+        public boolean belongsTo(SessionLocalVirtualFileSystem candidate) { return candidate == backend; }
+        public void terminate() { backend.terminate(session, this); }
         Path directory;
         Object directoryKey;
         final Object initialization = new Object();
         final Map<Path, Object> directories = new HashMap<>();
         int pending;
         boolean terminal, cleanupScheduled;
-        Runnable completion;
         final Map<String, StoredResource> published = new HashMap<>();
         final Set<String> claimed = new HashSet<>();
         final Map<String, Owned> owned = new HashMap<>();
@@ -49,7 +54,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         Objects.requireNonNull(session); Objects.requireNonNull(ref);
         try { invocation.requireActive(); } catch (IOException ex) { throw new UncheckedIOException(ex); }
         VfsRef.validate(ref.relativePath());
-        Store store = stores.get(session);
+        Store store = existingStore(session);
         if (store != null)
         {
             StoredResource resource;
@@ -58,7 +63,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             {
                 boolean admitted = false;
                 try {
-                    session.withResources(() -> { synchronized (store) { store.pending++; } return null; });
+                    session.withResources(() -> { synchronized (store) { session.requireResourcesActive(); store.pending++; } return null; });
                     admitted = true;
                     if (!resource.host()) verify(store, store.directory.resolve(ref.relativePath()));
                     invocation.requireActive();
@@ -76,7 +81,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
     }
     StoredResource resolveHandle(LoomspanSession session, StoredResource handle, ResourceOwner invocation) {
         String reference = handle.reference();
-        Store store = stores.get(session);
+        Store store = existingStore(session);
         StoredResource registered = null;
         if (store != null) synchronized (store) { registered = store.published.get(VfsRef.parse(reference).relativePath()); }
         if (registered == null || !registered.sameContent(handle)) throw new IllegalArgumentException("Foreign framework resource " + reference);
@@ -90,7 +95,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         invocation.requireActive(); session.requireResourcesActive();
         if (source instanceof StoredResource framework) {
             String reference = framework.reference();
-            Store store = stores.get(session);
+            Store store = existingStore(session);
             StoredResource registered;
             if (store != null) {
                 synchronized (store) { registered = store.published.get(VfsRef.parse(reference).relativePath()); }
@@ -102,14 +107,14 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         VirtualFileSystem.validateWrapping(source, fieldPath);
         String filename = source.getFilename(), type = mime(null, filename);
         return session.withResources(() -> invocation.commit(() -> {
-            Store store = stores.computeIfAbsent(session, ignored -> new Store());
+            Store store = session.resourceStore(this, true);
             synchronized (store) {
                 invocation.requireActive();
+                session.requireResourcesActive();
                 String identity;
                 do { identity = nextIdentity().toString(); } while (!store.claimed.add(identity));
                 StoredResource registered = new StoredResource("ref://" + identity, filename, type, -1, null, source::getInputStream);
                 store.published.put(identity, registered);
-                observeCompletion(session, store);
                 return registered.view(invocation);
             }
         }));
@@ -128,11 +133,10 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         String filename = unnamed ? null : path.substring(path.lastIndexOf('/') + 1);
         String mime = mime(contentType, filename);
         Store store = session.withResources(() -> {
-            Store value = stores.computeIfAbsent(session, ignored -> new Store());
+            Store value = session.resourceStore(this, true);
             synchronized (value) {
                 session.requireResourcesActive();
                 value.pending++;
-                observeCompletion(session, value);
             }
             return value;
         });
@@ -167,7 +171,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             created = true;
             createdKey = ownershipKey(attributes(destination));
             final Object destinationKey = createdKey;
-            output = new CountingDestination(raw, receipt, invocation,
+            output = new CountingDestination(store, raw, receipt, invocation,
                     failure -> { try { discardIncomplete(store, identity, destination, destinationKey, receipt, failure); }
                             finally { settled(session, store); discardCompleted(destination); } });
             transferred = true;
@@ -183,15 +187,16 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             StoredResource resource = new StoredResource(identity.raw(), filename, mime, output.count,
                     HexFormat.of().formatHex(output.digest.digest()), () -> openTrackedReader(session, store, destination, fileKey));
             final Object ownership = createdKey;
-            session.withResources(() -> invocation.commit(() -> {
-                synchronized (store) {
-                    invocation.requireActive();
-                    destinationOutput.published();
-                    store.published.put(identity.relativePath(), resource);
-                    store.owned.put(identity.relativePath(), new Owned(destination, ownership, receipt));
-                }
-                return null;
-            }));
+            synchronized (store) {
+                if (destinationOutput.abandoned) throw new IOException("Destination is unavailable for publication");
+                beforeFinalAuthorization(destination);
+                invocation.requireActive();
+                afterFinalAuthorization(destination);
+                destinationOutput.published();
+                store.published.put(identity.relativePath(), resource);
+                store.owned.put(identity.relativePath(), new Owned(destination, ownership, receipt));
+            }
+            invocation.remove(destinationOutput.revoke);
             settled(session, store);
             return resource.view(invocation);
             } finally { destinationOutput.endFinalization(); }
@@ -226,14 +231,6 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         scheduleCleanup(session, store);
     }
 
-    /** Register terminal cleanup only after the first operation joins pending accounting. */
-    private void observeCompletion(LoomspanSession session, Store store)
-    {
-        if (store.completion != null) return;
-        store.completion = () -> terminate(session, store);
-        session.onResourcesCompleted(store.completion);
-    }
-
     private void settled(LoomspanSession session, Store store)
     {
         synchronized (store) { store.pending--; }
@@ -243,7 +240,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
     private void scheduleCleanup(LoomspanSession session, Store store)
     {
         synchronized (store) {
-            if (!store.terminal || store.pending != 0 || store.cleanupScheduled) return;
+            if ((!store.terminal && !session.resourcesCompleted()) || store.pending != 0 || store.cleanupScheduled) return;
             store.cleanupScheduled = true;
         }
         Thread.startVirtualThread(() -> cleanup(session, store));
@@ -255,11 +252,15 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         synchronized (store) { entries = List.copyOf(store.owned.values()); }
         for (Owned owned : entries) {
             try {
-                synchronized (owned) {
-                synchronized (store) { if (!store.owned.values().remove(owned)) continue; }
                 reclaim(store, owned.path(), owned.key(), owned.receipt());
-                }
-            } catch (IOException | RuntimeException failure) { warn(owned.path(), failure); }
+            } catch (IOException | RuntimeException failure) {
+                try {
+                    verify(store, owned.path());
+                    var attrs = attributes(owned.path());
+                    if (Objects.equals(owned.key(), ownershipKey(attrs))) ledger.reconcile(owned.receipt(), attrs.size());
+                } catch (IOException | RuntimeException measurement) { failure.addSuppressed(measurement); }
+                warn(owned.path(), failure);
+            }
         }
         var directories = new ArrayList<>(store.directories.keySet());
         directories.sort(Comparator.comparingInt(Path::getNameCount).reversed());
@@ -274,8 +275,6 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         synchronized (store) {
             store.owned.clear(); store.published.clear(); store.claimed.clear(); store.directories.clear();
         }
-        stores.remove(session, store);
-        session.removeResourceCleanup(store.completion);
         cleanupCompleted();
     }
 
@@ -293,10 +292,11 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             if (!Objects.equals(key, ownershipKey(attributes(path))))
                 throw new IOException("Owned file was replaced; discard refused");
             deleteDestination(path);
-        } catch (NoSuchFileException absent) {
-            // Verify the containing directory again before accepting absence as reclamation.
-            verify(store, path.getParent());
-            if (!Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) throw absent;
+        } catch (IOException failure) {
+            // A delegate may report failure after deletion; verified absence still reclaims capacity.
+            try { verify(store, path.getParent()); }
+            catch (IOException verification) { failure.addSuppressed(verification); throw failure; }
+            if (!Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) throw failure;
         }
         ledger.release(receipt);
     }
@@ -321,29 +321,18 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         }
     }
 
-    /** Discard one owned entry. Lifecycle callers must prevent concurrent publication separately. */
-    public void discard(LoomspanSession session, String path) throws IOException
-    {
-        VfsRef ref = VfsRef.named(path);
-        Store store = stores.get(session);
-        if (store == null) return;
-        // Serialize discard attempts, without holding the engine accounting lock across I/O.
-        Owned owned;
-        synchronized (store) { owned = store.owned.get(ref.relativePath()); }
-        if (owned == null) return;
-        synchronized (owned) {
-            synchronized (store) { if (store.owned.get(ref.relativePath()) != owned) return; }
-            reclaim(store, owned.path(), owned.key(), owned.receipt());
-            synchronized (store) {
-                store.owned.remove(ref.relativePath()); store.published.remove(ref.relativePath()); store.claimed.remove(ref.relativePath());
-            }
-        }
+    private Store existingStore(LoomspanSession session) {
+        try { return session.resourceStore(this, false); }
+        catch (IOException failure) { throw new UncheckedIOException(failure); }
     }
 
     // Package-local I/O seams permit deterministic failure-transition verification.
     void cleanupCompleted() { }
     void discardCompleted(Path destination) { }
     void beforePublication(Path destination) throws IOException { }
+    void beforeFinalAuthorization(Path destination) throws IOException { }
+    void afterFinalAuthorization(Path destination) throws IOException { }
+    void beforeAbandonment() { }
     OutputStream openDestination(Path destination) throws IOException
     { return Channels.newOutputStream(Files.newByteChannel(destination, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS))); }
     void deleteDestination(Path destination) throws IOException { Files.delete(destination); }
@@ -439,7 +428,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
 
     private InputStream openTrackedReader(LoomspanSession session, Store store, Path path, Object fileKey) throws IOException
     {
-        session.withResources(() -> { synchronized (store) { store.pending++; } return null; });
+        session.withResources(() -> { synchronized (store) { session.requireResourcesActive(); store.pending++; } return null; });
         try {
             InputStream raw = openReader(store, path, fileKey);
             return new FilterInputStream(raw) {
@@ -469,6 +458,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
 
     private final class CountingDestination extends OutputStream
     {
+        final Store store;
         final OutputStream delegate;
         final ResourceOwner invocation;
         final ResourceOwner.Access access;
@@ -482,8 +472,9 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         private Consumer<Throwable> discard;
         private Throwable primary;
         private final Runnable revoke = this::abandon;
-        CountingDestination(OutputStream delegate, CapacityLedger.Receipt receipt, ResourceOwner invocation, Consumer<Throwable> discard)
+        CountingDestination(Store store, OutputStream delegate, CapacityLedger.Receipt receipt, ResourceOwner invocation, Consumer<Throwable> discard)
         {
+            this.store = store;
             this.delegate = delegate;
             this.invocation = invocation;
             this.discard = discard;
@@ -494,7 +485,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         }
         private void closeFailed(IOException cause)
         {
-            synchronized (this) {
+            synchronized (store) {
             if (failure == null) failure = cause;
             else if (failure != cause) failure.addSuppressed(cause);
             }
@@ -504,7 +495,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         void beginFinalization() throws IOException
         {
             invocation.commit(() -> {
-                synchronized (this) {
+                synchronized (store) {
                     if (abandoned) throw new IOException("Destination is unavailable for publication");
                     finalizing++;
                 }
@@ -513,33 +504,33 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         }
         void endFinalization()
         {
-            synchronized (this) { finalizing--; }
+            synchronized (store) { finalizing--; }
             scheduleDiscard();
         }
-        synchronized void published() throws IOException
+        void published() throws IOException
         {
             if (!physicallyClosed || abandoned) throw new IOException("Destination is unavailable for publication");
             published = true;
             discard = null;
-            invocation.remove(revoke);
         }
         void abandon()
         { abandon(failure); }
         void abandon(Throwable cause)
         {
-            synchronized (this) { if (published) return; abandoned = true; if (primary == null) primary = cause; }
+            beforeAbandonment();
+            synchronized (store) { if (published) return; abandoned = true; if (primary == null) primary = cause; }
             access.requestClose();
             scheduleDiscard();
         }
         private void closedPhysically()
         {
-            synchronized (this) { physicallyClosed = true; }
+            synchronized (store) { physicallyClosed = true; }
             scheduleDiscard();
         }
         private void scheduleDiscard()
         {
             Consumer<Throwable> action;
-            synchronized (this)
+            synchronized (store)
             {
                 if (!physicallyClosed || finalizing != 0 || !abandoned || published || discardScheduled) return;
                 discardScheduled = true;

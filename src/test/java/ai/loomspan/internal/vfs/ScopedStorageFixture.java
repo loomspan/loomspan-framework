@@ -15,6 +15,12 @@ import java.util.concurrent.*;
 class ScopedStorageFixture extends SessionLocalVirtualFileSystem
 {
     private final ConcurrentMap<Path, CountDownLatch> discards = new ConcurrentHashMap<>();
+    private final BlockingQueue<Boolean> completions = new LinkedBlockingQueue<>();
+    void awaitCompletion(LoomspanSession session) throws Exception {
+        session.completeResources();
+        if (completions.poll(10, TimeUnit.SECONDS) == null) throw new AssertionError("Terminal cleanup did not settle");
+    }
+    @Override void cleanupCompleted() { completions.add(true); }
     private final ThreadLocal<CountDownLatch> created = new ThreadLocal<>();
     ScopedStorageFixture(Path root) { super(root); }
     ScopedStorageFixture(Path root, long resource, long session, long engine, long slots)

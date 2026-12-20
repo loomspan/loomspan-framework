@@ -346,10 +346,14 @@ The owning mission determines access while a session is still running. Cleanup f
   Release the path and capacity once cleanup succeeds. A blocked source or
   callback may return late. It cannot resume writing or publish after
   revocation, even if it ignores interruption or catches a write failure.
-- **Publication.** Coordinate publication with cancellation. Only a successful
-  write and close while the invocation is authorized can publish content.
-  Once published, the resource belongs to the session. Closing the producer's
-  handles leaves it available to other skills until session completion.
+- **Publication.** Successful close and verification precede the original mission's
+  final eligibility decision under the session registry. Expiry before that decision
+  prevents publication; expiry afterward cannot reverse publication. Publication and
+  abandonment are irreversible outcomes coordinated by the same registry monitor.
+  Published paths, bytes and slots belong to the session until completion. Producer
+  cancellation and reader closure do not release them. Completion fences admission
+  immediately; physical reclamation runs asynchronously and can remain blocked
+  indefinitely. Failed deletion retains measured engine capacity.
 - **Shutdown.** Use the existing shutdown sequence to let admitted work
   finish or cancel it at cutoff. Revoke affected handles immediately on
   cancellation. A slow filesystem close or deletion must not extend the

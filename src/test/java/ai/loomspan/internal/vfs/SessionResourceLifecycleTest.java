@@ -24,6 +24,166 @@ class SessionResourceLifecycleTest
 {
     @TempDir Path root;
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void finalAuthorizationDeterminesPublicationWinner(boolean authorized) throws Exception {
+        var session = TestLoomspanSessions.withId("authorization-winner", "default:entry", 2);
+        var binding = TestExecutionBindings.missionBinding(session);
+        var producer = new ResourceOwner(new ai.loomspan.internal.core.MissionContext(
+                session,"default:entry","child",binding.requireMission()));
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var finished = new CountDownLatch(1);
+        var deleted = new CountDownLatch(1);
+        var failure = new AtomicReference<Throwable>();
+        var notification = new AtomicReference<Thread>();
+        var notified = new CountDownLatch(1);
+        var vfs = new SessionLocalVirtualFileSystem(root) {
+            @Override void beforeFinalAuthorization(Path path) throws IOException {
+                if (!authorized) { entered.countDown(); awaitRelease(release); }
+            }
+            @Override void afterFinalAuthorization(Path path) throws IOException {
+                if (authorized) { entered.countDown(); awaitRelease(release); }
+            }
+            @Override void beforeAbandonment() { notification.set(Thread.currentThread()); notified.countDown(); }
+            @Override void discardCompleted(Path path) { deleted.countDown(); }
+        };
+        Thread.startVirtualThread(() -> {
+            try { ExecutionBindingScope.callWith(binding, () -> vfs.create(session,"file",null,out -> out.write(42),producer)); }
+            catch (Throwable ex) { failure.set(ex); }
+            finally { finished.countDown(); }
+        });
+        try {
+            assertThat(entered.await(5,TimeUnit.SECONDS)).isTrue();
+            // Cancellation completes while publication holds Store; notifications cannot decide eligibility.
+            var cancelled = new CountDownLatch(1);
+            Thread.startVirtualThread(() -> {
+                binding.requireMission().lifecycle().beginCancellation(binding,new IllegalStateException("cancel"),() -> "cancel");
+                cancelled.countDown();
+            });
+            assertThat(cancelled.await(5,TimeUnit.SECONDS)).isTrue();
+            assertThat(notified.await(5,TimeUnit.SECONDS)).isTrue();
+            long watchdog = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (notification.get().getState() != Thread.State.BLOCKED && System.nanoTime() < watchdog) Thread.yield();
+            assertThat(notification.get().getState()).isEqualTo(Thread.State.BLOCKED);
+        } finally { release.countDown(); }
+        assertThat(finished.await(5,TimeUnit.SECONDS)).isTrue();
+        TestExecutionBindings.callWithSession(session, () -> {
+            if (authorized) {
+                assertThat(failure.get()).isNull();
+                try (var input=vfs.resolve(session,"ref://file").getInputStream()) {
+                    assertThat(input.readAllBytes()).containsExactly(42);
+                }
+                assertThat(deleted.getCount()).isEqualTo(1);
+            } else {
+                assertThat(failure.get()).isInstanceOf(IOException.class);
+                assertThat(deleted.await(5,TimeUnit.SECONDS)).isTrue();
+                assertThatThrownBy(() -> vfs.resolve(session,"ref://file")).isInstanceOf(IllegalArgumentException.class);
+            }
+            return null;
+        });
+    }
+
+    @Test void cancellationWhileWaitingForStorePreventsPublication() throws Exception {
+        var session=TestLoomspanSessions.withId("waiting-publication","default:entry",2);
+        var binding=TestExecutionBindings.missionBinding(session);
+        var producer=new ResourceOwner(new ai.loomspan.internal.core.MissionContext(
+                session,"default:entry","child",binding.requireMission()));
+        var entered=new CountDownLatch(1);
+        var release=new CountDownLatch(1);
+        var finished=new CountDownLatch(1);
+        var deleted=new CountDownLatch(1);
+        var failure=new AtomicReference<Throwable>();
+        var writer=new AtomicReference<Thread>();
+        var vfs=new SessionLocalVirtualFileSystem(root) {
+            @Override void beforePublication(Path path) throws IOException {
+                writer.set(Thread.currentThread()); entered.countDown(); awaitRelease(release);
+            }
+            @Override void discardCompleted(Path path) { deleted.countDown(); }
+        };
+        Thread.startVirtualThread(() -> {
+            try { vfs.create(session,"file",null,out -> out.write(42),producer); }
+            catch(Throwable ex) { failure.set(ex); }
+            finally { finished.countDown(); }
+        });
+        try {
+            assertThat(entered.await(5,TimeUnit.SECONDS)).isTrue();
+            synchronized(session.resourceStore(vfs,false)) {
+                release.countDown();
+                long watchdog=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+                while(writer.get().getState()!=Thread.State.BLOCKED && System.nanoTime()<watchdog) Thread.yield();
+                assertThat(writer.get().getState()).isEqualTo(Thread.State.BLOCKED);
+                binding.requireMission().lifecycle().beginCancellation(binding,new IllegalStateException("cancel"),() -> "cancel");
+            }
+        } finally { release.countDown(); }
+        assertThat(finished.await(5,TimeUnit.SECONDS)).isTrue();
+        assertThat(failure.get()).isInstanceOf(IOException.class);
+        assertThat(deleted.await(5,TimeUnit.SECONDS)).isTrue();
+        TestExecutionBindings.callWithSession(session,() -> {
+            assertThatThrownBy(() -> vfs.resolve(session,"ref://file")).isInstanceOf(IllegalArgumentException.class);
+            return null;
+        });
+    }
+
+    @Test void completionBeforeFirstAttachmentLeavesStorageAbsent() throws Exception {
+        var session=TestLoomspanSessions.withId("first-admission","default:entry",2);
+        var binding=TestExecutionBindings.missionBinding(session);
+        var entered=new CountDownLatch(1);
+        var release=new CountDownLatch(1);
+        var finished=new CountDownLatch(1);
+        var failure=new AtomicReference<Throwable>();
+        var vfs=new SessionLocalVirtualFileSystem(root) {
+            @Override java.util.UUID nextIdentity() {
+                entered.countDown();
+                try { awaitRelease(release); } catch(IOException ex) { throw new java.io.UncheckedIOException(ex); }
+                return super.nextIdentity();
+            }
+        };
+        assertThat(session.resourceStore(vfs,false)).isNull();
+        Thread.startVirtualThread(() -> {
+            try { ExecutionBindingScope.callWith(binding,() -> vfs.create(session,null,null,out -> out.write(1))); }
+            catch(Throwable ex) { failure.set(ex); }
+            finally { finished.countDown(); }
+        });
+        try {
+            assertThat(entered.await(5,TimeUnit.SECONDS)).isTrue();
+            session.completeResources(); session.completeResources();
+        } finally { release.countDown(); }
+        assertThat(finished.await(5,TimeUnit.SECONDS)).isTrue();
+        assertThat(failure.get()).isInstanceOf(IOException.class);
+        try(var files=Files.list(root)) { assertThat(files).isEmpty(); }
+    }
+
+    @Test void lateHostFilenameCannotRegisterAfterSessionCompletion() throws Exception {
+        var session = TestLoomspanSessions.withId("late-filename", "default:entry", 2);
+        var binding = TestExecutionBindings.missionBinding(session);
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var finished = new CountDownLatch(1);
+        var failure = new AtomicReference<Throwable>();
+        var vfs = new SessionLocalVirtualFileSystem(root);
+        Thread.startVirtualThread(() -> {
+            try { ExecutionBindingScope.callWith(binding, () -> vfs.register(session,
+                    new org.springframework.core.io.ByteArrayResource(new byte[]{42}) {
+                        @Override public String getFilename() {
+                            entered.countDown();
+                            try { awaitRelease(release); } catch(IOException ex) { throw new java.io.UncheckedIOException(ex); }
+                            return "host";
+                        }
+                        @Override public InputStream getInputStream() { throw new AssertionError("No content read"); }
+                    }, "input")); }
+            catch(Throwable ex) { failure.set(ex); }
+            finally { finished.countDown(); }
+        });
+        try {
+            assertThat(entered.await(5,TimeUnit.SECONDS)).isTrue();
+            session.completeResources(); session.completeResources();
+        } finally { release.countDown(); }
+        assertThat(finished.await(5,TimeUnit.SECONDS)).isTrue();
+        assertThat(failure.get()).isInstanceOf(IOException.class);
+        try(var files=Files.list(root)) { assertThat(files).isEmpty(); }
+    }
+
     @Test void lateOpenedReaderClosesWithoutUsableAccess() throws Exception {
         var session = TestLoomspanSessions.withId("late-open", "default:entry", 2);
         var binding = TestExecutionBindings.missionBinding(session);
@@ -444,11 +604,13 @@ class SessionResourceLifecycleTest
         var finished = new CountDownLatch(1);
         var deletes = new AtomicInteger();
         var closes = new AtomicInteger();
+        var opens = new AtomicInteger();
         var workerFailure = new AtomicReference<Throwable>();
         var session = TestLoomspanSessions.withId("blocked", "default:entry", 2);
         var binding = TestExecutionBindings.missionBinding(session);
-        var vfs = new SessionLocalVirtualFileSystem(root) {
+        var vfs = new SessionLocalVirtualFileSystem(root, 0, 0, 1, 1) {
             @Override OutputStream openDestination(Path path) throws IOException {
+                boolean original = opens.getAndIncrement() == 0;
                 return new FilterOutputStream(super.openDestination(path)) {
                     @Override public void write(byte[] bytes, int offset, int length) throws IOException {
                         if (blockWrite) { entered.countDown(); awaitRelease(release); }
@@ -456,20 +618,27 @@ class SessionResourceLifecycleTest
                     }
                     @Override public void close() throws IOException {
                         closes.incrementAndGet(); super.close();
-                        if (failClose) throw new IOException("deliberate asynchronous close failure");
+                        if (failClose && original) throw new IOException("deliberate asynchronous close failure");
                     }
                 };
             }
             @Override void deleteDestination(Path path) throws IOException {
-                deletes.incrementAndGet(); super.deleteDestination(path); deleted.countDown();
+                deletes.incrementAndGet(); super.deleteDestination(path);
             }
+            @Override void discardCompleted(Path path) { deleted.countDown(); }
         };
         var worker = Thread.startVirtualThread(() -> {
             try {
                 ExecutionBindingScope.callWith(binding, () -> {
                     assertThatThrownBy(() -> vfs.create(session, "pending", null, output -> {
                         if (!blockWrite) { entered.countDown(); awaitRelease(release); }
-                        output.write(new byte[]{1});
+                        if (blockWrite) output.write(new byte[]{1});
+                        else {
+                            // A stale callback may catch every access failure and still return normally.
+                            assertThatThrownBy(() -> output.write(new byte[]{1})).isInstanceOf(IOException.class);
+                            assertThatThrownBy(output::flush).isInstanceOf(IOException.class);
+                            output.close();
+                        }
                     })).isInstanceOf(IOException.class);
                     return null;
                 });
@@ -486,6 +655,10 @@ class SessionResourceLifecycleTest
             } else {
                 assertThat(deleted.await(5, TimeUnit.SECONDS)).isTrue();
                 assertThat(finished.getCount()).isEqualTo(1);
+                TestExecutionBindings.callWithSession(session, () -> {
+                    vfs.create(session, "pending", null, output -> output.write(42));
+                    return null;
+                });
             }
         } finally { release.countDown(); }
         assertThat(finished.await(5, TimeUnit.SECONDS)).isTrue();
@@ -493,7 +666,17 @@ class SessionResourceLifecycleTest
         assertThat(workerFailure.get()).isNull();
         assertThat(deleted.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(deletes).hasValue(1);
-        assertThat(closes).hasValue(1);
+        assertThat(closes).hasValue(blockWrite ? 1 : 2);
+        if (!blockWrite) TestExecutionBindings.callWithSession(session, () -> {
+            try (var reader = vfs.resolve(session, "ref://pending").getInputStream()) {
+                assertThat(reader.readAllBytes()).containsExactly(42);
+            }
+            assertThatThrownBy(() -> vfs.create(session, "pending", null, output -> {}))
+                    .isInstanceOf(IOException.class).hasMessageContaining("already claimed");
+            assertThatThrownBy(() -> vfs.create(session, "other", null, output -> {}))
+                    .isInstanceOf(IOException.class).hasMessageContaining("max-resources-per-session");
+            return null;
+        });
     }
 
     private static void awaitRelease(CountDownLatch release) throws IOException

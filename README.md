@@ -644,6 +644,15 @@ returns, on mission or ancestor cancellation, framework cutoff or session comple
 Owning work includes Framework result conversion, transformation and validation
 after the application method returns. Binding entry and exit do not change this lifetime.
 Retrieving the service alone creates no resource storage or cleanup registration.
+
+Creation publishes only after successful destination close and verification. The original
+mission's final eligibility decision under the session registry determines the outcome:
+expiry before that decision prevents publication; expiry afterward does not undo it.
+Published paths, bytes and slots remain owned until session completion. Producer
+cancellation and closing readers do not release them. Completion fences admission
+immediately and requests asynchronous reclamation; blocked physical I/O can delay
+reclamation indefinitely, and failed deletion retains measured engine capacity.
+
 A later executor in the same live session resolves reference text with fresh
 authority. A returned reference or session ID grants no post-execution access.
 Persist bytes to application-owned storage during execution when needed later.

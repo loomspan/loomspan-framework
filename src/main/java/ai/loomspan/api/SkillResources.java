@@ -3,6 +3,10 @@ import org.springframework.lang.Nullable;
 import java.io.*;
 /** Mission-owned creation and resolution. The original mission governs helper-thread access.
  * Access ends when owning work returns, on cancellation or at session completion.
+ * Creation requires successful close and verification. Final mission eligibility at publication
+ * determines whether expiry prevents publication; later expiry cannot undo publication.
+ * Published paths and capacity remain owned until session completion, which fences access
+ * immediately and requests asynchronous physical reclamation. Failed reclamation retains capacity.
  * Callers own source streams; writer output is usable only during its callback. */
 public interface SkillResources {
  SkillResource create(@Nullable String path, @Nullable String contentType, InputStream input) throws IOException;

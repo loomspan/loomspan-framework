@@ -55,7 +55,18 @@ public final class LoomspanSession
         if (resourcesCompleted || (owner != null && !owner.lifecycle().resourcesEligible()))
             Thread.startVirtualThread(action);
     }
-    public void onResourcesCompleted(Runnable action) { registerResourceCleanup(null, action); }
+    @JsonIgnore
+    private ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem.Store resourceStore;
+    public synchronized ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem.Store resourceStore(
+            ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem backend, boolean create) throws IOException {
+        requireResourcesActive();
+        if (resourceStore == null && create) resourceStore = new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem.Store(backend, this);
+        if (resourceStore != null && !resourceStore.belongsTo(backend)) {
+            if (!create) return null;
+            throw new IOException("Session storage belongs to another backend");
+        }
+        return resourceStore;
+    }
     public synchronized void removeResourceCleanup(Runnable action) {
         if (resourceCleanup != null) resourceCleanup.remove(action);
     }
@@ -70,7 +81,16 @@ public final class LoomspanSession
             });
         });
     }
-    public void completeResources() { resourcesCompleted = true; requestResourceCleanup(); }
+    public void completeResources() {
+        ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem.Store store;
+        synchronized (this) {
+            if (resourcesCompleted) return;
+            resourcesCompleted = true;
+            store = resourceStore;
+        }
+        if (store != null) Thread.startVirtualThread(store::terminate);
+        requestResourceCleanup();
+    }
 
     private final String sessionId;
     @JsonIgnore

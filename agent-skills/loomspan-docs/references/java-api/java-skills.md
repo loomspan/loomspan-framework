@@ -401,6 +401,14 @@ Framework-opened readers close on binding failure, return and exceptions, and ar
 fenced on cancellation. Injected services and handles expire with their owning mission.
 A later consumer in the same live session resolves reference text with fresh authority.
 
+Creation publishes only after successful destination close and verification. The original
+mission's final eligibility decision under the session registry determines the outcome:
+expiry before that decision prevents publication; expiry afterward does not undo it.
+Published paths, bytes and slots remain owned until session completion. Producer
+cancellation and closing readers do not release them. Completion fences admission
+immediately and requests asynchronous reclamation; blocked physical I/O can delay
+reclamation indefinitely, and failed deletion retains measured engine capacity.
+
 For untransformed generic executor inputs, whole references resolve recursively
 through maps, lists and arrays. Explicit schemas retain declared selection rules.
 
