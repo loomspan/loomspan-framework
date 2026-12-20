@@ -7,8 +7,8 @@ import java.util.Objects;
 final class InvocationSkillResources implements SkillResources {
  private final SessionLocalVirtualFileSystem vfs;
  private final LoomspanSession session;
- private final ResourceInvocation invocation;
- InvocationSkillResources(SessionLocalVirtualFileSystem vfs, LoomspanSession session, ResourceInvocation invocation) {
+ private final ResourceOwner invocation;
+ InvocationSkillResources(SessionLocalVirtualFileSystem vfs, LoomspanSession session, ResourceOwner invocation) {
   this.vfs=Objects.requireNonNull(vfs); this.session=Objects.requireNonNull(session); this.invocation=Objects.requireNonNull(invocation);
  }
  public SkillResource create(String path, String type, InputStream input) throws IOException {
@@ -18,7 +18,7 @@ final class InvocationSkillResources implements SkillResources {
   return vfs.create(session, path, type, writer, invocation);
  }
  public SkillResource resolve(Object value) {
-  try { invocation.requireActive(); session.resourceLifetime().requireActive(); }
+  try { invocation.requireActive(); session.requireResourcesActive(); }
   catch(IOException ex) { throw new UncheckedIOException(ex); }
   if(value instanceof StoredResource handle) return vfs.resolveHandle(session, handle, invocation);
   if(value instanceof String ref) return vfs.resolve(session, VfsRef.parse(ref), invocation);

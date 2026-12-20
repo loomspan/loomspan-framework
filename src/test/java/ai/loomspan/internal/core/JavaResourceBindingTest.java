@@ -82,7 +82,7 @@ class JavaResourceBindingTest {
   var vfs=beans.getBean(VirtualFileSystem.class);
   SkillResource expired=TestExecutionBindings.callWithSession(owner,()->vfs.register(owner,new ByteArrayResource(new byte[]{1}),"source"));
   try {
-   SkillResource live=((SessionLocalVirtualFileSystem)vfs).resources(owner,new ResourceInvocation()).create("live",null,out->out.write(1));
+   SkillResource live=((SessionLocalVirtualFileSystem)vfs).resources(owner,ai.loomspan.internal.vfs.TestResourceOwners.owner(owner)).create("live",null,out->out.write(1));
    var streams=new ArrayList<InputStream>();var binder=new JavaResourceInputBinder(mapper,beans,streams);
    TestExecutionBindings.callWithSession(other,()->{
     for(Object bad:List.of(live,expired,org.mockito.Mockito.mock(SkillResource.class))) {
@@ -99,7 +99,7 @@ class JavaResourceBindingTest {
    var binder=new JavaResourceInputBinder(LoomspanJacksonCodecs.defaults().applicationConversion(),beans,new ArrayList<>());
    InputStream reader=(InputStream)binder.bind(new ByteArrayResource(new byte[]{1,2}),LoomspanJacksonCodecs.defaults().applicationConversion().constructType(InputStream.class),"input");
    assertThat(reader.read()).isEqualTo(1);
-   ExecutionBindingScope.requireResources(session).close();
+   ExecutionBindingScope.requireCurrent().requireMission().lifecycle().owningReturned();
    assertThatThrownBy(reader::read).isInstanceOf(IOException.class);
    return null;
   });

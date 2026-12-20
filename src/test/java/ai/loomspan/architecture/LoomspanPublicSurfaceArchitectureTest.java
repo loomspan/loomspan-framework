@@ -333,7 +333,7 @@ class LoomspanPublicSurfaceArchitectureTest
             Map.entry("ai.loomspan.internal.vfs.RefResolver", "Public only for Java collaboration between distinct internal subsystem packages."),
             Map.entry("ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem", "Public only for Java collaboration between distinct internal subsystem packages."),
             Map.entry("ai.loomspan.internal.vfs.StoredResource", "Public only for Java collaboration between distinct internal subsystem packages."),
-            Map.entry("ai.loomspan.internal.vfs.ResourceInvocation", "Public only for resource authority coordination between execution lifecycle and internal storage packages."),
+            Map.entry("ai.loomspan.internal.vfs.ResourceOwner", "Public only for captured mission identity and managed resource I/O across internal packages."),
             Map.entry("ai.loomspan.internal.vfs.VirtualFileSystem", "Public only for Java collaboration between distinct internal subsystem packages."));
 
     private final Set<JavaClass> productionClasses = new ClassFileImporter()

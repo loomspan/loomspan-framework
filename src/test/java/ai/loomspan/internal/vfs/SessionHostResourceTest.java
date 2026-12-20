@@ -182,7 +182,7 @@ class SessionHostResourceTest {
         });
         try {
             assertThat(entered.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-            session.resourceLifetime().close();
+            session.completeResources();
         } finally { release.countDown(); }
         worker.join(java.time.Duration.ofSeconds(5));
         assertThat(worker.isAlive()).isFalse(); assertThat(outcome.get()).isInstanceOf(IOException.class);
@@ -201,7 +201,7 @@ class SessionHostResourceTest {
             for(int i=0;i<4;i++) vfs.register(first,new FileSystemResource(original),"/host");
             vfs.create(first,"copy",null,new ByteArrayInputStream("abc".getBytes())); return null;
         });
-        first.resourceLifetime().close();
+        first.completeResources();
         assertThat(cleaned.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
         assertThat(Files.readString(original)).isEqualTo("abc");
         TestExecutionBindings.callWithSession(second, () -> {
@@ -226,7 +226,7 @@ class SessionHostResourceTest {
             handle.set(vfs.register(session,source,"/host")); stream.set(handle.get().getInputStream()); return null;
         });
         assertThat(closed.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-        session.resourceLifetime().close(); assertThat(cleaned.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        session.completeResources(); assertThat(cleaned.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
         assertThat(storage).doesNotExist(); assertThat(Files.readString(host)).isEqualTo("abc");
         assertThatThrownBy(() -> stream.get().read()).isInstanceOf(IOException.class);
     }

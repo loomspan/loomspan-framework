@@ -1,4 +1,5 @@
 package ai.loomspan.internal.vfs;
+import static ai.loomspan.internal.vfs.TestResourceOwners.*;
 import ai.loomspan.api.ResourceWriter;
 
 import ai.loomspan.internal.core.LoomspanSession;
@@ -21,8 +22,8 @@ class ScopedStorageFixture extends SessionLocalVirtualFileSystem
 
     private StoredResource consumer(LoomspanSession session, StoredResource resource)
     {
-        var owner = new ResourceInvocation();
-        session.resourceLifetime().onRevocation(owner::close);
+        var owner = owner(session);
+
         return resource.view(owner);
     }
 

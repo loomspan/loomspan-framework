@@ -96,7 +96,7 @@ class SessionResourceCapacityTest {
   fail.set(false);vfs.discard(first,"bad");vfs.discard(first,"bad");
   assertThatThrownBy(() -> vfs.create(second,"reclaimed",null,out -> out.write(1))).hasMessageContaining("max-engine-size");
   assertThatThrownBy(() -> vfs.create(second,"still-full",null,out -> out.write(1))).hasMessageContaining("max-engine-size");
-  first.resourceLifetime().close();
+  first.completeResources();
   assertThat(terminal.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
   assertThat(badDeletes).hasValue(1);
  }

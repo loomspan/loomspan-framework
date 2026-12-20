@@ -192,11 +192,12 @@ Only completed resources registered in the current session resolve. An existing
 file alone grants no access. Cross-namespace children share their entry session's
 registration. Resolved resources expose independent read-only streams and recorded
 metadata, without physical file, URL, URI or relative-path access. Each resolved view
-and its readers expire with their invocation or cancellation. Producer expiry leaves
+and its readers expire when their owning mission returns, on mission or ancestor
+cancellation, framework cutoff or session completion. Producer expiry leaves
 published bytes available to other live invocations in the same session. Session
 completion fences access and requests asynchronous owned cleanup; see
 [resource storage budgets](execution-limits.md#resource-storage-budgets) for capacity
-retention and host management of crash leftovers. Create content through invocation-scoped `SkillResources`; see [Java resources](../java-api/java-skills.md#invocation-scoped-binary-resources). `VfsRefTest`, `SessionResourceStorageTest`, `VirtualFileSystemTest`
+retention and host management of crash leftovers. Create content through mission-owned `SkillResources`; see [Java resources](../java-api/java-skills.md#mission-owned-binary-resources). `VfsRefTest`, `SessionResourceStorageTest`, `VirtualFileSystemTest`
 and `DefaultMissionInputMaterializerTest` cover identity and local resolution.
 
 Internal host registration assigns ref://<UUID> without reading bytes or creating
@@ -364,7 +365,7 @@ Planning owns a separate generated native contract and accepts raw JSON only. It
 
 Actual planner and engine tests cover canonical semantics, bindings/evidence, exact model-origin decimal values, explicit-null argument-root rejection, omission/nested-null controls, bounded correction, required work and final-phase tool prohibition. Loopback planner initial/correction requests retain 4096 total-generation caps and accepted route options for direct Responses, OpenRouter, Meta, Ollama and Anthropic. Independent calls preserve formatting isolation. These local tests do not establish hosted enforcement or full application/public invocation. Catalog boundaries have their own integration checks; hosted enforcement remains separate.
 
-Untransformed generic executor inputs resolve whole session references recursively; explicit schemas retain declared reference selection. See [executor resource lifetime](executor-skills.md#invocation-scoped-binary-resources). `ExecutorResourceIntegrationTest` covers public producer/consumer exchange.
+Untransformed generic executor inputs resolve whole session references recursively; explicit schemas retain declared reference selection. See [executor resource lifetime](executor-skills.md#mission-owned-binary-resources). `ExecutorResourceIntegrationTest` covers public producer/consumer exchange.
 
 A non-null marked JSON value must be a complete well-formed `ref://` string.
 Missing values and null follow ordinary requiredness and nullability. False markers

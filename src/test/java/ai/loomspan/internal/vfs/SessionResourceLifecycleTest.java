@@ -1,4 +1,5 @@
 package ai.loomspan.internal.vfs;
+import static ai.loomspan.internal.vfs.TestResourceOwners.*;
 
 import ai.loomspan.internal.core.TestLoomspanSessions;
 import ai.loomspan.internal.core.TestExecutionBindings;
@@ -23,18 +24,56 @@ class SessionResourceLifecycleTest
 {
     @TempDir Path root;
 
-    @Test void sharedAuthorityFencesPublicationWhileRevocationNotificationsAreStillRunning() throws Exception
+    @Test void lateOpenedReaderClosesWithoutUsableAccess() throws Exception {
+        var session = TestLoomspanSessions.withId("late-open", "default:entry", 2);
+        var binding = TestExecutionBindings.missionBinding(session);
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var closed = new CountDownLatch(1);
+        var result = new AtomicReference<Throwable>();
+        var finished = new CountDownLatch(1);
+        var vfs = new SessionLocalVirtualFileSystem(root);
+        var resource = ExecutionBindingScope.callWith(binding, () -> vfs.register(session,
+                new org.springframework.core.io.AbstractResource() {
+                    @Override public String getDescription() { return "controlled source"; }
+                    @Override public InputStream getInputStream() throws IOException {
+                        entered.countDown(); awaitRelease(release);
+                        return new java.io.ByteArrayInputStream(new byte[]{1}) {
+                            @Override public void close() { closed.countDown(); }
+                        };
+                    }
+                }, "input"));
+        Thread.startVirtualThread(() -> {
+            try { resource.getInputStream(); }
+            catch (Throwable failure) { result.set(failure); }
+            finally { finished.countDown(); }
+        });
+        try {
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            binding.requireMission().lifecycle().owningReturned();
+        } finally { release.countDown(); }
+        assertThat(finished.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(result.get()).isInstanceOf(IOException.class);
+        assertThat(closed.await(5, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test void parentCancellationFencesAccessWhileCleanupIsBlocked() throws Exception
     {
-        var authority = new ResourceInvocation();
-        var child = new ResourceInvocation(java.util.List.of(authority));
+        var session = TestLoomspanSessions.withId("authority", "default:entry", 2);
+        var binding = TestExecutionBindings.missionBinding(session);
+        var parent = binding.requireMission();
+        var authority = new ResourceOwner(parent);
+        var child = new ResourceOwner(new ai.loomspan.internal.core.MissionContext(
+                session, "default:entry", "child", parent));
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var committed = new AtomicInteger();
-        authority.onRevocation(() -> {
+        authority.register(() -> {
             entered.countDown();
             try { awaitRelease(release); } catch (IOException failure) { throw new java.io.UncheckedIOException(failure); }
         });
-        Thread closing = Thread.startVirtualThread(authority::close);
+        Thread closing = Thread.startVirtualThread(() -> parent.lifecycle().beginCancellation(
+                binding, new IllegalStateException("cancel"), () -> "cancelled"));
         try {
             assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
             assertThatThrownBy(child::requireActive).isInstanceOf(IOException.class);
@@ -58,7 +97,9 @@ class SessionResourceLifecycleTest
         var closes = new AtomicInteger();
         var deletes = new AtomicInteger();
         var session = TestLoomspanSessions.withId("physical-preparation", "default:entry", 2);
-        var binding = TestExecutionBindings.missionBinding(session);
+        var parent = TestExecutionBindings.missionBinding(session);
+        var binding = parent.withMission(new ai.loomspan.internal.core.MissionContext(
+                session, "default:entry", "physical-child", parent.requireMission()));
         var vfs = new SessionLocalVirtualFileSystem(root) {
             private void pause(String here) throws IOException {
                 if (phase.equals(here)) { entered.countDown(); awaitRelease(release); }
@@ -89,8 +130,8 @@ class SessionResourceLifecycleTest
         });
         try {
             assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
-            if (sessionEnd) session.resourceLifetime().close();
-            else binding.requireMission().lifecycle().beginCancellation(binding,
+            if (sessionEnd) session.completeResources();
+            else parent.requireMission().lifecycle().beginCancellation(parent,
                     new IllegalStateException("cancel"), () -> "physical-cancellation");
             assertThat(deleted.getCount()).isEqualTo(1);
             assertThat(finished.getCount()).isEqualTo(1);
@@ -106,7 +147,7 @@ class SessionResourceLifecycleTest
         });
     }
 
-    @Test void nestedScopeExitRestoresParentAndExpiresChildView() throws Exception
+    @Test void sameMissionRebindingPreservesResourceView() throws Exception
     {
         var session = TestLoomspanSessions.withId("nested-scopes", "default:entry", 2);
         var binding = TestExecutionBindings.missionBinding(session);
@@ -114,8 +155,10 @@ class SessionResourceLifecycleTest
         ExecutionBindingScope.callWith(binding, () -> {
             var parent = vfs.create(session, "shared", null, output -> output.write(1));
             var child = ExecutionBindingScope.callWith(binding, () -> (StoredResource) vfs.resolve(session, "ref://shared"));
-            assertThatThrownBy(child::getInputStream).isInstanceOf(IOException.class);
+            try (var input = child.getInputStream()) { assertThat(input.read()).isEqualTo(1); }
             try (var input = parent.getInputStream()) { assertThat(input.read()).isEqualTo(1); }
+            binding.requireMission().lifecycle().owningReturned();
+            assertThatThrownBy(child::getInputStream).isInstanceOf(IOException.class);
             return null;
         });
     }
@@ -131,7 +174,7 @@ class SessionResourceLifecycleTest
             vfs.create(session, "file", null, output -> output.write(1)); return null;
         });
         Files.delete(root.resolve(session.entryNamespace()).resolve(session.getSessionId()).resolve("file"));
-        session.resourceLifetime().close();
+        session.completeResources();
         assertThat(cleaned.await(5, TimeUnit.SECONDS)).isTrue();
         var next = TestLoomspanSessions.withId("after-absence", "default:entry", 2);
         TestExecutionBindings.callWithSession(next, () -> {
@@ -154,7 +197,7 @@ class SessionResourceLifecycleTest
         TestExecutionBindings.callWithSession(second, () -> {
             two.create(second, "nested/file", null, output -> output.write(2)); return null;
         });
-        first.resourceLifetime().close();
+        first.completeResources();
         assertThat(cleaned.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(root.resolve(first.entryNamespace()).resolve(first.getSessionId())).doesNotExist();
         TestExecutionBindings.callWithSession(second, () -> {
@@ -210,7 +253,8 @@ class SessionResourceLifecycleTest
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var closed = new CountDownLatch(1);
-        var owner = new ResourceInvocation();
+        var session = TestLoomspanSessions.withId("reader", "default:entry", 2);
+        var owner = owner(session);
         var delivered = new byte[]{9};
         var failure = new AtomicReference<Throwable>();
         var finished = new CountDownLatch(1);
@@ -227,7 +271,7 @@ class SessionResourceLifecycleTest
         });
         try {
             assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
-            owner.close();
+            expire(owner);
             assertThatThrownBy(input::read).isInstanceOf(IOException.class);
             assertThatThrownBy(input::available).isInstanceOf(IOException.class);
             assertThatThrownBy(() -> input.skip(1)).isInstanceOf(IOException.class);
@@ -245,7 +289,8 @@ class SessionResourceLifecycleTest
         var release = new CountDownLatch(1);
         var entered = new CountDownLatch(1);
         var otherClosed = new CountDownLatch(1);
-        var owner = new ResourceInvocation();
+        var session = TestLoomspanSessions.withId("close", "default:entry", 2);
+        var owner = owner(session);
         InputStream blocked = owner.track(new java.io.ByteArrayInputStream(new byte[]{1}) {
             @Override public void close() throws IOException { entered.countDown(); awaitRelease(release); }
         });
@@ -253,7 +298,7 @@ class SessionResourceLifecycleTest
             @Override public void close() { otherClosed.countDown(); }
         });
         try {
-            owner.close();
+            expire(owner);
             assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
             assertThat(otherClosed.await(5, TimeUnit.SECONDS)).isTrue();
             assertThatThrownBy(blocked::read).isInstanceOf(IOException.class);
@@ -300,12 +345,12 @@ class SessionResourceLifecycleTest
         try {
             java.util.concurrent.Callable<String> call = () -> runner.callWithNewSession("default:entry",
                     ai.loomspan.testkit.TestSkillGenerations.snapshot(ai.loomspan.testkit.TestSkillGenerations.empty()),
-                    session -> {
+                    session -> TestExecutionBindings.callWithCurrentSessionMission(() -> {
                         try { retained.set(vfs.create(session, "owned", null, output -> output.write(1))); }
                         catch (IOException problem) { throw new java.io.UncheckedIOException(problem); }
                         if (fail) throw failure;
                         return "result";
-                    });
+                    }));
             if (fail) assertThatThrownBy(call::call).isSameAs(failure);
             else assertThat(call.call()).isEqualTo("result");
             assertThat(deleting.await(5, TimeUnit.SECONDS)).isTrue();
@@ -331,7 +376,7 @@ class SessionResourceLifecycleTest
         });
         Path sessionDirectory = root.resolve(session.entryNamespace()).resolve(session.getSessionId());
         Path unrelated = Files.writeString(sessionDirectory.resolve("unrelated"), "keep");
-        session.resourceLifetime().close();
+        session.completeResources();
         assertThat(deleted.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(cleaned.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(sessionDirectory.resolve("nested/file")).doesNotExist();
@@ -359,9 +404,9 @@ class SessionResourceLifecycleTest
             vfs.create(session, "fail", null, output -> output.write(1));
             vfs.create(session, "ok", null, output -> output.write(2)); return null;
         });
-        session.resourceLifetime().close();
+        session.completeResources();
         assertThat(completed.await(5, TimeUnit.SECONDS)).isTrue();
-        session.resourceLifetime().close();
+        session.completeResources();
         var next = TestLoomspanSessions.withId("next-cleanup", "default:entry", 2);
         TestExecutionBindings.callWithSession(next, () -> {
             vfs.create(next, "fits", null, output -> output.write(3));
@@ -482,7 +527,7 @@ class SessionResourceLifecycleTest
     {
         var session = TestLoomspanSessions.withId("terminal", "default:entry", 2);
         var vfs = new SessionLocalVirtualFileSystem(root);
-        session.resourceLifetime().close();
+        session.completeResources();
         TestExecutionBindings.callWithSession(session, () -> {
             assertThatThrownBy(() -> vfs.create(session, "late", null, output -> output.write(1)))
                     .isInstanceOf(IOException.class);

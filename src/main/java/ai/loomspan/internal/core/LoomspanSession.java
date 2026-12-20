@@ -36,9 +36,41 @@ import tools.jackson.databind.ObjectMapper;
 public final class LoomspanSession
 {
     @JsonIgnore
-    private final ai.loomspan.internal.vfs.ResourceInvocation resourceLifetime = new ai.loomspan.internal.vfs.ResourceInvocation();
+    private volatile boolean resourcesCompleted;
+    @JsonIgnore
+    private Map<Runnable, MissionContext> resourceCleanup;
 
-    public ai.loomspan.internal.vfs.ResourceInvocation resourceLifetime() { return resourceLifetime; }
+    public void requireResourcesActive() throws IOException {
+        if (resourcesCompleted) throw new IOException("Session resources have completed");
+    }
+    public boolean resourcesCompleted() { return resourcesCompleted; }
+    public <T> T withResources(ai.loomspan.internal.vfs.ResourceOwner.Commit<T> action) throws IOException {
+        requireResourcesActive(); return action.run();
+    }
+    public void registerResourceCleanup(MissionContext owner, Runnable action) {
+        synchronized (this) {
+            if (resourceCleanup == null) resourceCleanup = new IdentityHashMap<>();
+            resourceCleanup.put(action, owner);
+        }
+        if (resourcesCompleted || (owner != null && !owner.lifecycle().resourcesEligible()))
+            Thread.startVirtualThread(action);
+    }
+    public void onResourcesCompleted(Runnable action) { registerResourceCleanup(null, action); }
+    public synchronized void removeResourceCleanup(Runnable action) {
+        if (resourceCleanup != null) resourceCleanup.remove(action);
+    }
+    public void requestResourceCleanup() {
+        synchronized (this) { if (resourceCleanup == null) return; }
+        Thread.startVirtualThread(() -> {
+            Map<Runnable, MissionContext> snapshot;
+            synchronized (this) { snapshot = new IdentityHashMap<>(resourceCleanup); }
+            snapshot.forEach((action, owner) -> {
+                if (resourcesCompleted || (owner != null && !owner.lifecycle().resourcesEligible()))
+                    Thread.startVirtualThread(action);
+            });
+        });
+    }
+    public void completeResources() { resourcesCompleted = true; requestResourceCleanup(); }
 
     private final String sessionId;
     @JsonIgnore

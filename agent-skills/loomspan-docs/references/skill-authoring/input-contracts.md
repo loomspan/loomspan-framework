@@ -205,8 +205,8 @@ and SessionHostResourceTest#wrappingPolicyRejectsSingleUseWithoutProbes.
 Callable SkillResources parameters are injected and excluded from business schemas.
 SkillResource remains business data, including nested records/DTOs and containers.
 Application property names and ordinary conversions apply without serializing live
-handles. See [Java resource binding](../java-api/java-skills.md#invocation-scoped-binary-resources)
-for examples, repeatable host alternatives and invocation lifetime. Evidence:
+handles. See [Java resource binding](../java-api/java-skills.md#mission-owned-binary-resources)
+for examples, repeatable host alternatives and original mission ownership. Evidence:
 JavaResourceBindingTest and CallableResourceIntegrationTest.
 
 Resource input contracts use boolean `x-loomspan-resource` on string leaves.

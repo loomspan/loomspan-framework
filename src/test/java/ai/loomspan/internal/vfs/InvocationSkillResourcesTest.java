@@ -1,4 +1,5 @@
 package ai.loomspan.internal.vfs;
+import static ai.loomspan.internal.vfs.TestResourceOwners.*;
 import ai.loomspan.api.*;
 import ai.loomspan.internal.core.TestLoomspanSessions;
 import org.junit.jupiter.api.Test;
@@ -9,10 +10,25 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 class InvocationSkillResourcesTest {
  @TempDir Path root;
+ @Test void unusedServiceDoesNotInitializeResources() throws Exception {
+  var session=TestLoomspanSessions.withId("unused", "default:entry", 2);
+  var binding=ai.loomspan.internal.core.TestExecutionBindings.missionBinding(session);
+  var vfs=new SessionLocalVirtualFileSystem(root);
+  ai.loomspan.internal.core.ExecutionBindingScope.callWith(binding, () -> {
+   var resolver=new DefaultRefResolver(vfs);
+   resolver.resources(session); resolver.resources(session);
+   return null;
+  });
+  var inventory=session.getClass().getDeclaredField("resourceCleanup"); inventory.setAccessible(true);
+  assertThat(inventory.get(session)).isNull();
+  try (var entries = java.nio.file.Files.list(root)) { assertThat(entries.toList()).isEmpty(); }
+  binding.requireMission().lifecycle().owningReturned();
+  assertThat(inventory.get(session)).isNull();
+ }
  @Test void capturedAuthorityCreationResolutionAndRevocation() throws Exception {
   var session=TestLoomspanSessions.withId("public", "default:entry", 2);
   var vfs=new SessionLocalVirtualFileSystem(root);
-  var authority=new ResourceInvocation(List.of(session.resourceLifetime()));
+  var authority=owner(session);
   var service=vfs.resources(session, authority);
   var closed=new java.util.concurrent.atomic.AtomicBoolean();
   var input=new ByteArrayInputStream("abc".getBytes()) { public void close(){closed.set(true);} };
@@ -45,23 +61,27 @@ class InvocationSkillResourcesTest {
   assertThatThrownBy(()->service.resolve(null)).isInstanceOf(IllegalArgumentException.class);
   assertThatThrownBy(()->service.resolve(org.mockito.Mockito.mock(SkillResource.class))).isInstanceOf(IllegalArgumentException.class);
   var other=TestLoomspanSessions.withId("other", "default:entry",2);
-  assertThatThrownBy(()->vfs.resources(other,new ResourceInvocation()).resolve(resource)).isInstanceOf(IllegalArgumentException.class);
-  assertThatThrownBy(()->new SessionLocalVirtualFileSystem(root).resources(session,new ResourceInvocation()).resolve(resource)).isInstanceOf(IllegalArgumentException.class);
-  authority.close();
+  ai.loomspan.internal.core.ExecutionBindingScope.callWith(
+      ai.loomspan.internal.core.TestExecutionBindings.missionBinding(other), () -> {
+       assertThat(service.resolve(ref).reference()).isEqualTo(ref); return null;
+      });
+  assertThatThrownBy(()->vfs.resources(other,owner(other)).resolve(resource)).isInstanceOf(IllegalArgumentException.class);
+  assertThatThrownBy(()->new SessionLocalVirtualFileSystem(root).resources(session,owner(session)).resolve(resource)).isInstanceOf(IllegalArgumentException.class);
+  expire(authority);
   assertThatThrownBy(resource::reference).isInstanceOf(IllegalStateException.class);
   assertThatThrownBy(resource::sha256).isInstanceOf(IOException.class);
   assertThatThrownBy(reader::read).isInstanceOf(IOException.class);
-  var next=vfs.resources(session,new ResourceInvocation(List.of(session.resourceLifetime())));
+  var next=vfs.resources(session,owner(session));
   assertThatThrownBy(()->next.resolve(resource)).isInstanceOf(IllegalStateException.class);
   assertThat(next.resolve(ref).getContentAsByteArray()).containsExactly("abc".getBytes());
-  session.resourceLifetime().close();
+  session.completeResources();
   assertThatThrownBy(()->next.resolve(ref)).isInstanceOf(UncheckedIOException.class);
  }
  @Test void failedWriterDoesNotPublish() throws Exception {
   var session=TestLoomspanSessions.withId("failure", "default:entry",2);
-  var service=new SessionLocalVirtualFileSystem(root).resources(session,new ResourceInvocation());
+  var service=new SessionLocalVirtualFileSystem(root).resources(session,owner(session));
   assertThatThrownBy(()->service.create("failed",null,out->{throw new IOException("producer");})).isInstanceOf(IOException.class).hasMessage("producer");
   assertThatThrownBy(()->service.resolve("ref://failed")).isInstanceOf(IllegalArgumentException.class);
-  session.resourceLifetime().close();
+  session.completeResources();
  }
 }

@@ -49,9 +49,14 @@ Skills in that session can exchange references. The same reference text
 can occur in independent sessions. It always resolves within the current
 session and never grants access to another session's content.
 
-A producing invocation can finish before its consumer starts. Expire the
-producer's API handle at that boundary while retaining the completed content
-for other skills in the session through their own handles.
+Each service, handle and reader captures its original owning mission across threads.
+Access ends when owning work returns, on mission or ancestor cancellation, framework
+cutoff or session completion. Owning work includes Framework result conversion,
+transformation and validation after the application method returns. Binding entry
+and exit have no resource lifetime effect. Retrieving a service initializes no store
+or cleanup registration. Completed content remains available to another live mission
+in the same session through its own handle. Cleanup requests run asynchronously
+after expiry and may revisit active siblings without expiring their views.
 
 All access to temporary resources ends at session completion, whether the
 session succeeds, fails or is cancelled. From that point, retained handles
@@ -79,7 +84,7 @@ An embedded host can supply a repeatable Spring `Resource` to a Java skill
 that declares `SkillResource` or to an executor or model skill field marked
 `x-loomspan-resource: true`. During execution, register it through an internal
 read-only `SkillResource` adapter. The host keeps ownership of the original
-content. Framework owns the session registration, invocation handles and
+content. Framework owns the session registration, mission-owned handles and
 readers it opens. Wrapping creates no copy in memory or on disk and requires
 no new public API. Preserve ordinary direct Java bindings when a managed
 handle is unnecessary.
@@ -326,11 +331,11 @@ Use the existing mission lifecycle, cancellation signals and Framework
 shutdown deadlines. Apply the same rules to Java skills and executors.
 Do not add a resource timeout, a separate cancellation policy or a monitor
 for individual streams.
-Invocation cleanup enforces access while a session is still running.
+The owning mission determines access while a session is still running. Cleanup follows expiry asynchronously.
 
 - **Readers.** Consumers close readers promptly. Framework tracks readers
   opened through its resource handles and closes any left open when the
-  owning invocation returns, throws or is cancelled. This includes readers
+  owning mission returns, is cancelled or loses ancestor authorization. This includes readers
   opened by Java parameter binding. An expired handle cannot open another
   reader. Other invocations' independent readers remain usable while their
   own authority is valid.
@@ -389,18 +394,19 @@ quota configuration or orphan recovery responsibilities.
 
 ## Public Java API
 
-Framework supplies the same invocation-scoped `SkillResources` API to both
+Framework supplies the same mission-owned `SkillResources` API to both
 forms of Java execution. Keep it focused on resource operations.
 
 - An `@SkillExecutor` obtains it through `invocation.resources()`.
 - An `@SkillMethod` can declare a `SkillResources` parameter. Framework supplies
   it automatically and excludes it from the generated business input schema.
 
-The handle grants access to the invocation's session and expires when that
-invocation finishes. Resources created through it remain available to other
+The handle grants access to its original mission's session and expires when owning
+work returns, on cancellation, framework cutoff or session completion.
+Resources created through it remain available to other
 skills in the session through their own handles.
 
-Explicit access ties authority to the invocation and can be passed to helper
+Explicit access ties authority to the original mission and can be passed to helper
 methods without a Spring service looking up the current session on a thread.
 Use this single access model. Keep session lookup internal and avoid a
 general-purpose execution context. Only the injected `SkillResources` service
@@ -747,7 +753,7 @@ needs a different shape or computed values.
 Keep automatic binding for Java skill parameters and executor inputs without
 an input transform. Also expose `SkillResources.resolve(Object value)` to
 both Java roles for dynamically selected values and transformed inputs.
-Use the same session lookup and invocation lifetime checks for both paths.
+Use the same session lookup and mission ownership checks for both paths.
 Verify publication or a live host registration before resolution. An
 existing file alone cannot establish either condition.
 

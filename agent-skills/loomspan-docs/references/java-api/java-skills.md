@@ -337,7 +337,7 @@ application HTTP failure/retry, executor-only execution, missing native reported
 usage and HTTP success followed by local decoding failure.
 `ModelUsageExtractorTest` protects the unavailable-usage path.
 
-## Invocation-scoped binary resources
+## Mission-owned binary resources
 
 Executor methods obtain `SkillResources` from `invocation.resources()`.
 Create content with `create(path, contentType, input)` or
@@ -348,8 +348,12 @@ which is usable only during the writer callback.
 
 `resolve(Object)` accepts a complete published session reference or a live
 Framework handle from the same session. Invalid, unknown, foreign and expired
-values fail. The captured service works in helper threads while its invocation
-is active. Each handle and opened reader expires when that invocation exits.
+values fail. The service, handles and readers retain the original owning mission
+across helper threads and other thread bindings. Access ends when owning work
+returns, on mission or ancestor cancellation, framework cutoff or session completion.
+Owning work includes Framework result conversion, transformation and validation
+after the application method returns. Binding entry and exit do not change this lifetime.
+Retrieving the service alone creates no resource storage or cleanup registration.
 A later executor in the same live session resolves reference text with fresh
 authority. A returned reference or session ID grants no post-execution access.
 Persist bytes to application-owned storage during execution when needed later.
@@ -394,7 +398,7 @@ stable and available. `InputStreamResource` subclasses and resources reporting
 `isOpen()` reject with the input path; use `FileSystemResource` or `ByteArrayResource`.
 Ordinary direct resource/stream consumption retains its ownership rules.
 Framework-opened readers close on binding failure, return and exceptions, and are
-fenced on cancellation. Injected services and handles expire after their invocation.
+fenced on cancellation. Injected services and handles expire with their owning mission.
 A later consumer in the same live session resolves reference text with fresh authority.
 
 For untransformed generic executor inputs, whole references resolve recursively

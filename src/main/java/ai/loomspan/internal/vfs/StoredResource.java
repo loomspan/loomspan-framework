@@ -14,8 +14,8 @@ public final class StoredResource extends AbstractResource implements ai.loomspa
     private StoredResource shared = this;
     private final long length;
     private final Opener opener;
-    private ResourceInvocation invocation;
-    StoredResource view(ResourceInvocation owner)
+    private ResourceOwner invocation;
+    StoredResource view(ResourceOwner owner)
     {
         StoredResource view = new StoredResource(reference, filename, contentType, length, sha256, opener);
         view.invocation = owner;

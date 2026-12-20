@@ -193,7 +193,7 @@ companion or human author can see all business result shaping in one place.
 
 ## Integration points to preserve
 
-Check [the public resource contract](../../../README.md#invocation-scoped-binary-resources),
+Check [the public resource contract](../../../README.md#mission-owned-binary-resources),
 [executor input preparation](../../../agent-skills/loomspan-docs/references/skill-authoring/executor-skills.md#resource-input-preparation)
 and [schema rules](../../../agent-skills/loomspan-docs/references/skill-authoring/standard-schemas.md).
 Use the implemented API as the baseline.

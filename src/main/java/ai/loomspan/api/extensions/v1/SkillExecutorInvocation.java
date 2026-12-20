@@ -55,6 +55,7 @@ public final class SkillExecutorInvocation
         this.remaining = Objects.requireNonNull(remaining);
     }
 
+    /** Lightweight service retaining the original owning mission across threads. */
     public ai.loomspan.api.SkillResources resources() { return resources; }
 
     public Map<String, Object> input() { return input; }

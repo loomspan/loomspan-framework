@@ -300,7 +300,10 @@ omitted or zero limit is independently unlimited. Byte limits accept Spring Data
 units. Storage is reserved before writes, including concurrent producers, and empty
 files consume slots. Internal noncopying host registrations consume no storage bytes or slots; explicit copies incur normal charges. See [resource storage budgets](agent-skills/loomspan-docs/references/skill-authoring/execution-limits.md#resource-storage-budgets)
 for host YAML defaults, finite examples, cleanup accounting and attachment independence.
-Resource handles and readers expire with their invocation or cancellation; published
+Resource handles and readers retain their original mission across threads. Access ends
+when owning work returns, on mission or ancestor cancellation, framework cutoff or
+session completion. Owning work includes result conversion and validation after
+the application method returns. Binding entry and exit do not change resource lifetime; published
 content remains available to other invocations in the same session. Session completion
 requests one best-effort cleanup of owned content. Physical close and deletion run
 asynchronously, retain capacity until reclamation, and never extend completion or
@@ -615,7 +618,7 @@ request counts or billing totals.
 
 An executor-authored diagnostic with error severity can accompany a successful invocation. Use the invocation result or thrown exception to determine the outcome.
 
-## Invocation-scoped binary resources
+## Mission-owned binary resources
 
 Resource input contracts use boolean `x-loomspan-resource` on string leaves.
 True requires a complete session reference for JSON inputs; false and unmarked
@@ -635,8 +638,12 @@ which is usable only during the writer callback.
 
 `resolve(Object)` accepts a complete published session reference or a live
 Framework handle from the same session. Invalid, unknown, foreign and expired
-values fail. The captured service works in helper threads while its invocation
-is active. Each handle and opened reader expires when that invocation exits.
+values fail. The service, handles and readers retain the original owning mission
+across helper threads and other thread bindings. Access ends when owning work
+returns, on mission or ancestor cancellation, framework cutoff or session completion.
+Owning work includes Framework result conversion, transformation and validation
+after the application method returns. Binding entry and exit do not change this lifetime.
+Retrieving the service alone creates no resource storage or cleanup registration.
 A later executor in the same live session resolves reference text with fresh
 authority. A returned reference or session ID grants no post-execution access.
 Persist bytes to application-owned storage during execution when needed later.
@@ -681,7 +688,7 @@ stable and available. `InputStreamResource` subclasses and resources reporting
 `isOpen()` reject with the input path; use `FileSystemResource` or `ByteArrayResource`.
 Ordinary direct resource/stream consumption retains its ownership rules.
 Framework-opened readers close on binding failure, return and exceptions, and are
-fenced on cancellation. Injected services and handles expire after their invocation.
+fenced on cancellation. Injected services and handles expire with their owning mission.
 A later consumer in the same live session resolves reference text with fresh authority.
 
 For untransformed generic executor inputs, whole references resolve recursively

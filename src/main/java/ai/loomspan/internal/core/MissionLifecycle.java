@@ -36,11 +36,6 @@ public final class MissionLifecycle
     private final Condition changed = lock.newCondition();
     private final List<AdmittedTask> admitted = new ArrayList<>();
     private volatile State state = State.OPEN;
-    private final ai.loomspan.internal.vfs.ResourceInvocation resourceAuthority = new ai.loomspan.internal.vfs.ResourceInvocation();
-
-    public List<ai.loomspan.internal.vfs.ResourceInvocation> resourceAuthorities()
-    { return ancestry(mission).stream().map(owner -> owner.resourceAuthority).toList(); }
-
     private final AtomicReference<Throwable> primaryCause = new AtomicReference<>();
     private volatile @Nullable String primaryFailureId;
     private long deadlineNanos = Long.MAX_VALUE;
@@ -52,7 +47,7 @@ public final class MissionLifecycle
     private final AtomicReference<ExecutionBudget> executionBudget = new AtomicReference<>();
     private final AtomicReference<Throwable> frameworkCause = new AtomicReference<>();
     private boolean owningStarted;
-    private boolean owningReturned;
+    private volatile boolean owningReturned;
     private @Nullable Cutoff cutoff;
     private boolean cleanupClaimed;
     private @Nullable Runnable physicalCompletion;
@@ -157,6 +152,19 @@ public final class MissionLifecycle
         return false;
     }
 
+    /** Lock-free resource admission, separate from diagnostic grace. */
+    public boolean resourcesEligible() {
+        if (mission.session().resourcesCompleted()) return false;
+        MissionContext cursor = mission;
+        while (cursor != null) {
+            MissionLifecycle owner = cursor.lifecycle();
+            if (owner.owningReturned || owner.state != State.OPEN || owner.primaryCause.get() != null
+                    || owner.frameworkCutOff.get()) return false;
+            cursor = cursor.parent().orElse(null);
+        }
+        return true;
+    }
+
     private record ExecutionBudget(long startedNanos, long durationNanos) {}
 
     boolean writableWhileLocked() { return state != State.CLOSED && !frameworkCutOff.get(); }
@@ -190,6 +198,7 @@ public final class MissionLifecycle
         try
         {
             owningReturned = true;
+            mission.session().requestResourceCleanup();
             changed.signalAll();
             ready = takePhysicalCompletionLocked();
         }
@@ -328,12 +337,12 @@ public final class MissionLifecycle
             primary = runWithAncestry(binding, true, () -> {
                 if (state == State.OPEN)
                 {
-                    resourceAuthority.close();
                     if (!primaryCause.compareAndSet(null, cause))
                     {
                         return currentPrimaryCancellation();
                     }
                     state = State.CANCELLING;
+                    mission.session().requestResourceCleanup();
                     deadlineNanos = Math.min(saturatingAdd(nanoTime.getAsLong(), CLEANUP_GRACE.toNanos()),
                             frameworkDeadlineNanos);
                     primaryFailureId = Objects.requireNonNull(failureRecorder.get(), "failure id must not be null");
@@ -561,12 +570,12 @@ public final class MissionLifecycle
 
     void frameworkCutoff(long sharedDeadlineNanos)
     {
-        resourceAuthority.close();
         frameworkDeadlineNanos = sharedDeadlineNanos;
         FrameworkShutdownException candidate = new FrameworkShutdownException();
         frameworkCause.compareAndSet(null, candidate);
         primaryCause.compareAndSet(null, frameworkCause.get());
         frameworkCutOff.set(true);
+        mission.session().requestResourceCleanup();
         signalDeadlineChangeWithoutWaiting();
         frameworkFutures.forEach(future -> future.cancel(true));
         Future<?> owner = owningFuture;
@@ -596,8 +605,8 @@ public final class MissionLifecycle
     private Cutoff closeLocked()
     {
         if (cutoff != null) return cutoff;
-        resourceAuthority.close();
         state = State.CLOSED;
+        mission.session().requestResourceCleanup();
         List<CutoffTask> tasks = admitted.stream()
                 .map(task -> {
                     BranchDiagnosticDelta diagnostics = task.binding == null

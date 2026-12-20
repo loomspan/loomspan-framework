@@ -30,9 +30,10 @@ public final class TestExecutionBindings
 
     public static <T> T callWithSession(LoomspanSession session, Callable<T> action)
     {
+        ExecutionBinding binding = missionBinding(session);
         try
         {
-            return ExecutionBindingScope.callWith(missionBinding(session), action);
+            return ExecutionBindingScope.callWith(binding, action);
         }
         catch (RuntimeException | Error ex)
         {
@@ -42,6 +43,7 @@ public final class TestExecutionBindings
         {
             throw new IllegalStateException(ex);
         }
+        finally { binding.requireMission().lifecycle().owningReturned(); }
     }
 
     public static <T> T callWithGeneration(LoomspanSession session, SkillGeneration generation,
@@ -85,6 +87,7 @@ public final class TestExecutionBindings
         }
         finally
         {
+            mission.lifecycle().owningReturned();
             outer.branch().close(frame);
         }
     }

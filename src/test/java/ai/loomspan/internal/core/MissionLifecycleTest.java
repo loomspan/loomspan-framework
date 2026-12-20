@@ -22,6 +22,55 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class MissionLifecycleTest
 {
+    @Test void owningReturnEndsResourceAccessBeforeFrameCleanup() {
+        ExecutionBinding binding = binding("owning-return", null);
+        var lifecycle = binding.requireMission().lifecycle();
+        assertThat(lifecycle.resourcesEligible()).isTrue();
+        lifecycle.owningReturned();
+        assertThat(lifecycle.resourcesEligible()).isFalse();
+        assertThat(lifecycle.isCancelled()).isFalse();
+        assertThat(lifecycle.state()).isEqualTo(MissionLifecycle.State.OPEN);
+    }
+
+    @Test void taskReturnDoesNotEndParentResourceAccess() {
+        ExecutionBinding binding = binding("task-return", null);
+        var lifecycle = binding.requireMission().lifecycle();
+        var task = lifecycle.admitUnit(binding, List.of(assignment("task", 1)), () -> {}).getFirst();
+        lifecycle.taskReturned(task);
+        assertThat(lifecycle.resourcesEligible()).isTrue();
+    }
+
+    @Test void resourceEligibilityDoesNotWaitForAncestryLocks() throws Exception {
+        ExecutionBinding parent = binding("locked-owner", null);
+        ExecutionBinding child = binding("locked-child", parent.requireMission());
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        Thread holder = Thread.startVirtualThread(() -> MissionLifecycle.runIfWritable(parent, () -> {
+            entered.countDown();
+            try { assertThat(release.await(5, TimeUnit.SECONDS)).isTrue(); }
+            catch (InterruptedException ex) { throw new AssertionError(ex); }
+        }));
+        try {
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            var result = new FutureTask<>(() -> child.requireMission().lifecycle().resourcesEligible());
+            Thread.startVirtualThread(result);
+            assertThat(result.get(1, TimeUnit.SECONDS)).isTrue();
+        } finally { release.countDown(); }
+        holder.join(java.time.Duration.ofSeconds(5));
+        assertThat(holder.isAlive()).isFalse();
+    }
+
+    @Test void childReturnSparesParentAndSibling() {
+        ExecutionBinding parent = binding("owner-parent", null);
+        ExecutionBinding child = binding("owner-child", parent.requireMission());
+        ExecutionBinding sibling = binding("owner-sibling", parent.requireMission());
+        child.requireMission().lifecycle().owningReturned();
+        assertThat(child.requireMission().lifecycle().resourcesEligible()).isFalse();
+        assertThat(parent.requireMission().lifecycle().resourcesEligible()).isTrue();
+        assertThat(sibling.requireMission().lifecycle().resourcesEligible()).isTrue();
+        parent.requireMission().lifecycle().owningReturned();
+        assertThat(sibling.requireMission().lifecycle().resourcesEligible()).isFalse();
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
     void ancestorCancellationAndFrameworkCutoffRevokeExistingAndLateResourceScopes(boolean cutoff) throws Exception
@@ -29,7 +78,7 @@ class MissionLifecycleTest
         ExecutionBinding parent = binding("resource-parent", null);
         ExecutionBinding child = binding("resource-child", parent.requireMission());
         ExecutionBindingScope.callWith(child, () -> {
-            var resources = ExecutionBindingScope.requireResources(child.session());
+            var resources = ai.loomspan.internal.vfs.ResourceOwner.current(child.session());
             resources.requireActive();
             if (cutoff) parent.requireMission().lifecycle().frameworkCutoff(System.nanoTime());
             else parent.requireMission().lifecycle().beginCancellation(parent,
@@ -38,7 +87,7 @@ class MissionLifecycleTest
             return null;
         });
         ExecutionBindingScope.callWith(child, () -> {
-            assertThatThrownBy(ExecutionBindingScope.requireResources(child.session())::requireActive)
+            assertThatThrownBy(ai.loomspan.internal.vfs.ResourceOwner.current(child.session())::requireActive)
                     .isInstanceOf(java.io.IOException.class);
             return null;
         });
@@ -51,7 +100,6 @@ class MissionLifecycleTest
         MissionLifecycle lifecycle = binding.requireMission().lifecycle();
         AtomicInteger completions = new AtomicInteger();
         lifecycle.onPhysicalCompletion(completions::incrementAndGet);
-        new ai.loomspan.internal.vfs.ResourceInvocation(lifecycle.resourceAuthorities());
         List<MissionLifecycle.AdmittedTask> tasks = lifecycle.admitUnit(binding,
                 List.of(assignment("first", 1), assignment("second", 2)), () -> { });
         assertThat(lifecycle.taskStarted(tasks.get(0), binding)).isTrue();

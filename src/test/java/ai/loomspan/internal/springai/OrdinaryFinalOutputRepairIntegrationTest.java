@@ -165,7 +165,6 @@ class OrdinaryFinalOutputRepairIntegrationTest {
         var binding = mock(ExecutionBinding.class);
         var branch = mock(PhysicalBranchContext.class);
         var session = mock(LoomspanSession.class);
-        when(session.resourceLifetime()).thenReturn(new ai.loomspan.internal.vfs.ResourceInvocation());
         when(binding.session()).thenReturn(session);
         when(binding.branch()).thenReturn(branch);
         when(branch.requireLeaf()).thenReturn(mock(ExecutionFrame.class));

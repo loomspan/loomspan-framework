@@ -311,7 +311,6 @@ class OrdinaryNativeOutputIntegrationTest
             RenderedMissionInput input)
     {
         var session = mock(LoomspanSession.class);
-        when(session.resourceLifetime()).thenReturn(new ai.loomspan.internal.vfs.ResourceInvocation());
         var frame = mock(ExecutionFrame.class);
         var branch = mock(PhysicalBranchContext.class);
         var binding = mock(ExecutionBinding.class);

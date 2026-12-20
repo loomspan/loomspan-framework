@@ -141,7 +141,7 @@ final class JavaResourceInputBinder {
         InputStream stream = resource.getInputStream();
         if (!(resource instanceof SkillResource) && ExecutionBindingScope.current().isPresent()) {
             var session = ExecutionBindingScope.requireCurrent().session();
-            stream = ExecutionBindingScope.requireResources(session).track(stream);
+            stream = ai.loomspan.internal.vfs.ResourceOwner.current(session).track(stream);
         }
         return stream;
     }

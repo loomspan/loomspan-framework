@@ -16,7 +16,7 @@ public class DefaultRefResolver implements RefResolver
     }
 
     @Override public ai.loomspan.api.SkillResources resources(LoomspanSession session) {
-        return ((SessionLocalVirtualFileSystem) virtualFileSystem).resources(session, ai.loomspan.internal.core.ExecutionBindingScope.requireResources(session));
+        return ((SessionLocalVirtualFileSystem) virtualFileSystem).resources(session, ai.loomspan.internal.vfs.ResourceOwner.current(session));
     }
     @Override
     public Object resolveArgument(Object value, LoomspanSession session)

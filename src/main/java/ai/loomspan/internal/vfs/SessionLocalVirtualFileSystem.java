@@ -27,6 +27,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         final Map<Path, Object> directories = new HashMap<>();
         int pending;
         boolean terminal, cleanupScheduled;
+        Runnable completion;
         final Map<String, StoredResource> published = new HashMap<>();
         final Set<String> claimed = new HashSet<>();
         final Map<String, Owned> owned = new HashMap<>();
@@ -42,9 +43,9 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
 
     @Override public Resource resolve(LoomspanSession session, VfsRef ref)
     {
-        return resolve(session, ref, ai.loomspan.internal.core.ExecutionBindingScope.requireResources(session));
+        return resolve(session, ref, ai.loomspan.internal.vfs.ResourceOwner.current(session));
     }
-    StoredResource resolve(LoomspanSession session, VfsRef ref, ResourceInvocation invocation) {
+    StoredResource resolve(LoomspanSession session, VfsRef ref, ResourceOwner invocation) {
         Objects.requireNonNull(session); Objects.requireNonNull(ref);
         try { invocation.requireActive(); } catch (IOException ex) { throw new UncheckedIOException(ex); }
         VfsRef.validate(ref.relativePath());
@@ -57,7 +58,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             {
                 boolean admitted = false;
                 try {
-                    session.resourceLifetime().commit(() -> { synchronized (store) { store.pending++; } return null; });
+                    session.withResources(() -> { synchronized (store) { store.pending++; } return null; });
                     admitted = true;
                     if (!resource.host()) verify(store, store.directory.resolve(ref.relativePath()));
                     invocation.requireActive();
@@ -70,23 +71,23 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         throw new IllegalArgumentException("Unknown ref '" + ref.raw() + "' for session '" + session.getSessionId() + "'");
     }
 
-    public ai.loomspan.api.SkillResources resources(LoomspanSession session, ResourceInvocation invocation) {
+    public ai.loomspan.api.SkillResources resources(LoomspanSession session, ResourceOwner invocation) {
         return new InvocationSkillResources(this, session, invocation);
     }
-    StoredResource resolveHandle(LoomspanSession session, StoredResource handle, ResourceInvocation invocation) {
+    StoredResource resolveHandle(LoomspanSession session, StoredResource handle, ResourceOwner invocation) {
         String reference = handle.reference();
         Store store = stores.get(session);
         StoredResource registered = null;
         if (store != null) synchronized (store) { registered = store.published.get(VfsRef.parse(reference).relativePath()); }
         if (registered == null || !registered.sameContent(handle)) throw new IllegalArgumentException("Foreign framework resource " + reference);
-        try { return session.resourceLifetime().commit(() -> invocation.commit(() -> { handle.reference(); return handle.view(invocation); })); }
+        try { return session.withResources(() -> invocation.commit(() -> { handle.reference(); return handle.view(invocation); })); }
         catch (IOException ex) { throw new UncheckedIOException(ex); }
     }
     UUID nextIdentity() { return UUID.randomUUID(); }
     @Override public StoredResource register(LoomspanSession session, Resource source, String fieldPath) throws IOException {
         Objects.requireNonNull(session); Objects.requireNonNull(source);
-        ResourceInvocation invocation = ai.loomspan.internal.core.ExecutionBindingScope.requireResources(session);
-        invocation.requireActive(); session.resourceLifetime().requireActive();
+        ResourceOwner invocation = ai.loomspan.internal.vfs.ResourceOwner.current(session);
+        invocation.requireActive(); session.requireResourcesActive();
         if (source instanceof StoredResource framework) {
             String reference = framework.reference();
             Store store = stores.get(session);
@@ -94,23 +95,21 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             if (store != null) {
                 synchronized (store) { registered = store.published.get(VfsRef.parse(reference).relativePath()); }
                 if (registered != null && registered.sameContent(framework))
-                    return session.resourceLifetime().commit(() -> invocation.commit(() -> registered.view(invocation)));
+                    return session.withResources(() -> invocation.commit(() -> registered.view(invocation)));
             }
             throw new IOException("Foreign framework resource " + reference);
         }
         VirtualFileSystem.validateWrapping(source, fieldPath);
         String filename = source.getFilename(), type = mime(null, filename);
-        return session.resourceLifetime().commit(() -> invocation.commit(() -> {
-            Store store = stores.computeIfAbsent(session, ignored -> {
-                Store value = new Store();
-                session.resourceLifetime().onRevocation(() -> terminate(session, value));
-                return value;
-            });
+        return session.withResources(() -> invocation.commit(() -> {
+            Store store = stores.computeIfAbsent(session, ignored -> new Store());
             synchronized (store) {
+                invocation.requireActive();
                 String identity;
                 do { identity = nextIdentity().toString(); } while (!store.claimed.add(identity));
                 StoredResource registered = new StoredResource("ref://" + identity, filename, type, -1, null, source::getInputStream);
                 store.published.put(identity, registered);
+                observeCompletion(session, store);
                 return registered.view(invocation);
             }
         }));
@@ -118,23 +117,23 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
 
     @Override public StoredResource create(LoomspanSession session, String path, String contentType, ResourceWriter writer) throws IOException
     {
-        return create(session, path, contentType, writer, ai.loomspan.internal.core.ExecutionBindingScope.requireResources(session));
+        return create(session, path, contentType, writer, ai.loomspan.internal.vfs.ResourceOwner.current(session));
     }
-    StoredResource create(LoomspanSession session, String path, String contentType, ResourceWriter writer, ResourceInvocation invocation) throws IOException {
+    StoredResource create(LoomspanSession session, String path, String contentType, ResourceWriter writer, ResourceOwner invocation) throws IOException {
         Objects.requireNonNull(session); Objects.requireNonNull(writer);
         invocation.requireActive();
-        session.resourceLifetime().requireActive();
+        session.requireResourcesActive();
         boolean unnamed = path == null;
         VfsRef ref = VfsRef.named(unnamed ? nextIdentity().toString() : path);
         String filename = unnamed ? null : path.substring(path.lastIndexOf('/') + 1);
         String mime = mime(contentType, filename);
-        Store store = session.resourceLifetime().commit(() -> {
-            Store value = stores.computeIfAbsent(session, ignored -> {
-                Store createdStore = new Store();
-                session.resourceLifetime().onRevocation(() -> terminate(session, createdStore));
-                return createdStore;
-            });
-            synchronized (value) { value.pending++; }
+        Store store = session.withResources(() -> {
+            Store value = stores.computeIfAbsent(session, ignored -> new Store());
+            synchronized (value) {
+                session.requireResourcesActive();
+                value.pending++;
+                observeCompletion(session, value);
+            }
             return value;
         });
         boolean transferred = false;
@@ -162,7 +161,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             synchronized (store.initialization) { parents(store, destination.getParent()); }
             verify(store, destination.getParent());
             invocation.requireActive();
-            session.resourceLifetime().requireActive();
+            session.requireResourcesActive();
             OutputStream raw = openDestination(destination);
             opened = raw;
             created = true;
@@ -184,8 +183,9 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             StoredResource resource = new StoredResource(identity.raw(), filename, mime, output.count,
                     HexFormat.of().formatHex(output.digest.digest()), () -> openTrackedReader(session, store, destination, fileKey));
             final Object ownership = createdKey;
-            session.resourceLifetime().commit(() -> invocation.commit(() -> {
+            session.withResources(() -> invocation.commit(() -> {
                 synchronized (store) {
+                    invocation.requireActive();
                     destinationOutput.published();
                     store.published.put(identity.relativePath(), resource);
                     store.owned.put(identity.relativePath(), new Owned(destination, ownership, receipt));
@@ -224,6 +224,14 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
     {
         synchronized (store) { store.terminal = true; }
         scheduleCleanup(session, store);
+    }
+
+    /** Register terminal cleanup only after the first operation joins pending accounting. */
+    private void observeCompletion(LoomspanSession session, Store store)
+    {
+        if (store.completion != null) return;
+        store.completion = () -> terminate(session, store);
+        session.onResourcesCompleted(store.completion);
     }
 
     private void settled(LoomspanSession session, Store store)
@@ -267,6 +275,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
             store.owned.clear(); store.published.clear(); store.claimed.clear(); store.directories.clear();
         }
         stores.remove(session, store);
+        session.removeResourceCleanup(store.completion);
         cleanupCompleted();
     }
 
@@ -430,7 +439,7 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
 
     private InputStream openTrackedReader(LoomspanSession session, Store store, Path path, Object fileKey) throws IOException
     {
-        session.resourceLifetime().commit(() -> { synchronized (store) { store.pending++; } return null; });
+        session.withResources(() -> { synchronized (store) { store.pending++; } return null; });
         try {
             InputStream raw = openReader(store, path, fileKey);
             return new FilterInputStream(raw) {
@@ -461,8 +470,8 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
     private final class CountingDestination extends OutputStream
     {
         final OutputStream delegate;
-        final ResourceInvocation invocation;
-        final ResourceInvocation.Access access;
+        final ResourceOwner invocation;
+        final ResourceOwner.Access access;
         final CapacityLedger.Receipt receipt;
         final MessageDigest digest;
         long count;
@@ -473,13 +482,13 @@ public class SessionLocalVirtualFileSystem implements VirtualFileSystem
         private Consumer<Throwable> discard;
         private Throwable primary;
         private final Runnable revoke = this::abandon;
-        CountingDestination(OutputStream delegate, CapacityLedger.Receipt receipt, ResourceInvocation invocation, Consumer<Throwable> discard)
+        CountingDestination(OutputStream delegate, CapacityLedger.Receipt receipt, ResourceOwner invocation, Consumer<Throwable> discard)
         {
             this.delegate = delegate;
             this.invocation = invocation;
             this.discard = discard;
             this.access = invocation.new Access(delegate, this::closedPhysically, this::closeFailed);
-            invocation.onRevocation(revoke);
+            invocation.register(revoke);
             this.receipt = receipt;
             try { digest = MessageDigest.getInstance("SHA-256"); } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
         }

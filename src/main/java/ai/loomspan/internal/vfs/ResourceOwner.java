@@ -1,73 +1,24 @@
 package ai.loomspan.internal.vfs;
-
+import ai.loomspan.internal.core.*;
 import java.io.*;
 import java.util.*;
 import java.util.function.Consumer;
-
-/** Invocation authority. Only in-memory transitions run under this monitor. */
-public final class ResourceInvocation implements AutoCloseable
-{
-    private volatile boolean revoked;
-    private final List<ResourceInvocation> authorities;
-    private final Set<Runnable> listeners = new HashSet<>();
-    private final Runnable parentRevocation = this::close;
-
-    public ResourceInvocation() { this(List.of()); }
-    /** Authorities are ordered from the session through mission ancestors to the leaf. */
-    public ResourceInvocation(List<ResourceInvocation> authorities) {
-        this.authorities = List.copyOf(authorities);
-        for (ResourceInvocation authority : this.authorities) {
-            if (!revoked) authority.onRevocation(parentRevocation);
-            if (revoked) authority.remove(parentRevocation);
-        }
+/** Immutable captured mission identity with local managed I/O bookkeeping. */
+public final class ResourceOwner {
+    private final MissionContext mission;
+    public ResourceOwner(MissionContext mission) { this.mission = Objects.requireNonNull(mission); }
+    public static ResourceOwner current(LoomspanSession session) {
+        var binding = ExecutionBindingScope.requireCurrent();
+        if (binding.session() != session) throw new IllegalArgumentException("Resource session does not match execution");
+        return new ResourceOwner(binding.requireMission());
     }
-
-    public void requireActive() throws IOException
-    {
-        if (revoked) throw new IOException("Resource invocation has expired");
-        for (ResourceInvocation authority : authorities) authority.requireActive();
+    public void requireActive() throws IOException {
+        if (!mission.lifecycle().resourcesEligible()) throw new IOException("Resource owner has expired");
     }
-
-    @FunctionalInterface
-    public interface Commit<T> { T run() throws IOException; }
-
-    public <T> T commit(Commit<T> action) throws IOException
-    {
-        return commitUnderAuthority(0, action);
-    }
-
-    private <T> T commitUnderAuthority(int index, Commit<T> action) throws IOException
-    {
-        if (index < authorities.size())
-            return authorities.get(index).commit(() -> commitUnderAuthority(index + 1, action));
-        synchronized (this) {
-            requireActive();
-            return action.run();
-        }
-    }
-
-    public void onRevocation(Runnable listener)
-    {
-        synchronized (this) { if (!revoked) { listeners.add(listener); return; } }
-        listener.run();
-    }
-
-    public synchronized void remove(Runnable listener) { listeners.remove(listener); }
-
-    @Override public void close()
-    {
-        List<Runnable> actions;
-        synchronized (this)
-        {
-            if (revoked) return;
-            revoked = true;
-            actions = List.copyOf(listeners);
-            listeners.clear();
-        }
-        authorities.forEach(authority -> authority.remove(parentRevocation));
-        actions.forEach(Runnable::run);
-    }
-
+    @FunctionalInterface public interface Commit<T> { T run() throws IOException; }
+    public <T> T commit(Commit<T> action) throws IOException { requireActive(); return action.run(); }
+    void register(Runnable action) { mission.session().registerResourceCleanup(mission, action); }
+    void remove(Runnable action) { mission.session().removeResourceCleanup(action); }
     /** Tracks actual delegate operations, rather than application callback lifetime. */
     final class Access
     {
@@ -78,13 +29,13 @@ public final class ResourceInvocation implements AutoCloseable
         private int operations;
         private boolean closing, scheduled;
         Access(Closeable delegate, Runnable afterClose)
-        { this(delegate, afterClose, failure -> System.getLogger(ResourceInvocation.class.getName()).log(System.Logger.Level.WARNING, "Resource close failed", failure)); }
+        { this(delegate, afterClose, failure -> System.getLogger(ResourceOwner.class.getName()).log(System.Logger.Level.WARNING, "Resource close failed", failure)); }
         Access(Closeable delegate, Runnable afterClose, Consumer<IOException> closeFailure)
         {
             this.delegate = delegate;
             this.afterClose = afterClose;
             this.closeFailure = closeFailure;
-            onRevocation(revoke);
+            register(revoke);
         }
         synchronized void enter() throws IOException
         {

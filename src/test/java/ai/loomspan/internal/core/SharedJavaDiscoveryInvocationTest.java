@@ -95,7 +95,7 @@ class SharedJavaDiscoveryInvocationTest
             assertThat(invocation(process(bean),executor).get()).isEqualTo("{\"nested\":[\""+resource.reference()+"\"]}");
             return null;
         });
-        session.resourceLifetime().close();
+        session.completeResources();
     }
 
     record ResourceEnvelope(Object reportValue) {}
@@ -104,7 +104,7 @@ class SharedJavaDiscoveryInvocationTest
     @ParameterizedTest @ValueSource(booleans={false,true})
     void resourcesUseSharedConversionAndApplicationNaming(boolean executor) throws Exception {
         var session=TestLoomspanSessions.withId("conversion", "default:entry",2);
-        var authority=new ai.loomspan.internal.vfs.ResourceInvocation(java.util.List.of(session.resourceLifetime()));
+        var authority=ai.loomspan.internal.vfs.TestResourceOwners.owner(session);
         var service=new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(resourceRoot).resources(session,authority);
         var resource=service.create("reports/April Invoice.pdf",null,out->out.write(1));
         String ref=resource.reference(); var bean=new Results();
@@ -123,9 +123,9 @@ class SharedJavaDiscoveryInvocationTest
                 if(nested instanceof ResourceEnvelope || nested instanceof ResourceDto) assertThat(json).contains("report_value");
             }
         }
-        authority.close();bean.value=resource;
+        ai.loomspan.internal.vfs.TestResourceOwners.expire(authority);bean.value=resource;
         assertThatThrownBy(invocation(process(bean),executor)::get).isInstanceOf(IllegalStateException.class);
-        session.resourceLifetime().close();
+        session.completeResources();
     }
 
     static class Results
