@@ -382,3 +382,5 @@ MissionExecutionEngineTest and StepLoopMissionExecutionEngineTest for local cove
 `BinaryResourceModelWorkflowIntegrationTest` captures actual public standard and
 planning provider requests: the parent forwards reference text without media,
 and an attachment-marked analysis child independently selects `image/png` media.
+
+Managed resources used as model media retain the requesting mission's authority. See [Java stream and metadata lifetime](../java-api/java-skills.md#mission-owned-binary-resources) for admitted I/O, metadata caching and best-effort cleanup limits.

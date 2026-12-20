@@ -98,7 +98,9 @@ class SessionHostResourceTest {
             return null;
         });
     }
-    @Test void failedDigestClosesAndRetriesWithoutCachingFailure() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void failedDigestClosesAndRetriesWithoutCachingFailure(boolean closeFailure) throws Exception {
         var session = TestLoomspanSessions.withId("retry", "default:entry", 2);
         var vfs = new SessionLocalVirtualFileSystem(root.resolve("storage"));
         var opens = new AtomicInteger(); var closes = new AtomicInteger();
@@ -108,8 +110,8 @@ class SessionHostResourceTest {
             public InputStream getInputStream() {
                 int attempt = opens.incrementAndGet();
                 return new InputStream() {
-                    public int read() throws IOException { if(attempt == 1) throw original; return -1; }
-                    public void close() { closes.incrementAndGet(); }
+                    public int read() throws IOException { if(attempt == 1 && !closeFailure) throw original; return -1; }
+                    public void close() throws IOException { closes.incrementAndGet(); if (attempt == 1 && closeFailure) throw original; }
                 };
             }
         };
@@ -153,7 +155,7 @@ class SessionHostResourceTest {
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(booleans={false,true})
-    void blockedMetadataCannotDeliverAfterRevocation(boolean digest) throws Exception {
+    void admittedEofCompletesMetadataAfterOwnerExpiry(boolean digest) throws Exception {
         var session = TestLoomspanSessions.withId("blocked", "default:entry", 2);
         var vfs = new SessionLocalVirtualFileSystem(root.resolve("storage"));
         var entered = new java.util.concurrent.CountDownLatch(1);
@@ -176,8 +178,8 @@ class SessionHostResourceTest {
         Thread worker = Thread.startVirtualThread(() -> {
             try { ExecutionBindingScope.callWith(binding, () -> {
                 var handle = vfs.register(session,source,"/file");
-                if(digest) handle.sha256(); else handle.contentLength();
-                throw new AssertionError("revoked metadata delivered");
+                if(digest) assertThat(handle.sha256()).isEqualTo("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"); else assertThat(handle.contentLength()).isZero();
+                return null;
             }); } catch(Throwable ex) { outcome.set(ex); }
         });
         try {
@@ -185,10 +187,79 @@ class SessionHostResourceTest {
             session.completeResources();
         } finally { release.countDown(); }
         worker.join(java.time.Duration.ofSeconds(5));
-        assertThat(worker.isAlive()).isFalse(); assertThat(outcome.get()).isInstanceOf(IOException.class);
+        assertThat(worker.isAlive()).isFalse(); assertThat(outcome.get()).isNull();
         assertThat(closed.await(5,java.util.concurrent.TimeUnit.SECONDS)).isTrue();
 
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void metadataScanRejectsNextReadAfterExpiryAndPermitsRetry(boolean digest) throws Exception {
+        var session = TestLoomspanSessions.withId("partial", "default:entry", 2);
+        var binding = TestExecutionBindings.missionBinding(session);
+        var vfs = new SessionLocalVirtualFileSystem(root);
+        var opens = new AtomicInteger();
+        var reads = new AtomicInteger();
+        var closes = new AtomicInteger();
+        Resource source = new AbstractResource() {
+            public String getDescription() { return "partial"; }
+            public InputStream getInputStream() {
+                boolean first = opens.incrementAndGet() == 1;
+                return new ByteArrayInputStream(new byte[]{42}) {
+                    public int read(byte[] bytes, int offset, int length) {
+                        reads.incrementAndGet();
+                        int count = super.read(bytes, offset, length);
+                        if (first) binding.requireMission().lifecycle().owningReturned();
+                        return count;
+                    }
+                    public void close() { closes.incrementAndGet(); }
+                };
+            }
+        };
+        String ref = ExecutionBindingScope.callWith(binding, () -> {
+            var handle = vfs.register(session, source, "/file");
+            String reference = handle.reference();
+            assertThatThrownBy(() -> { if (digest) handle.sha256(); else handle.contentLength(); }).isInstanceOf(IOException.class);
+            return reference;
+        });
+        assertThat(reads).hasValue(1);
+        TestExecutionBindings.callWithSession(session, () -> {
+            var handle = (StoredResource)vfs.resolve(session, ref);
+            if (digest) assertThat(handle.sha256()).hasSize(64); else assertThat(handle.contentLength()).isEqualTo(1);
+            return null;
+        });
+        assertThat(opens).hasValue(2);
+    }
+
+    @Test void completedDigestRemainsReusableByAuthorizedConsumer() throws Exception {
+        var session = TestLoomspanSessions.withId("cache-owner", "default:entry", 2);
+        var binding = TestExecutionBindings.missionBinding(session);
+        var vfs = new SessionLocalVirtualFileSystem(root);
+        var opens = new AtomicInteger();
+        var original = new java.util.concurrent.atomic.AtomicReference<StoredResource>();
+        var source = new ByteArrayResource(new byte[]{1,2,3}) {
+            public InputStream getInputStream() {
+                opens.incrementAndGet();
+                return new ByteArrayInputStream(new byte[]{1,2,3}) {
+                    public int read(byte[] bytes, int offset, int length) {
+                        int count = super.read(bytes, offset, length);
+                        if (count == -1) binding.requireMission().lifecycle().beginCancellation(binding,
+                                new IllegalStateException("cancel at EOF"), () -> "cancelled");
+                        return count;
+                    }
+                };
+            }
+        };
+        String ref = ExecutionBindingScope.callWith(binding, () -> {
+            var handle = vfs.register(session, source, "/file"); original.set(handle);
+            String reference = handle.reference(); handle.sha256(); return reference;
+        });
+        assertThatThrownBy(original.get()::sha256).isInstanceOf(IOException.class);
+        TestExecutionBindings.callWithSession(session, () -> {
+            assertThat(((StoredResource)vfs.resolve(session, ref)).sha256()).hasSize(64); return null;
+        });
+        assertThat(opens).hasValue(1);
+    }
+
     @Test void terminalCleanupPreservesHostAndRecoversCopiedEngineCapacity() throws Exception {
         var cleaned = new java.util.concurrent.CountDownLatch(1);
         var vfs = new SessionLocalVirtualFileSystem(root.resolve("storage"),3,3,3,1) {

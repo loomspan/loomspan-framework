@@ -180,6 +180,17 @@ class SessionResourceStorageTest
         }
     }
 
+    @Test void replacedParentDirectoryCannotGrantAccess() throws Exception
+    {
+        var vfs = new ScopedStorageFixture(root);
+        var published = vfs.create(session, "nested/file", null, out -> out.write(1));
+        Files.move(directory().resolve("nested"), directory().resolve("old"));
+        Files.createDirectory(directory().resolve("nested"));
+        Path foreign = Files.writeString(directory().resolve("nested/file"), "foreign");
+        assertThatThrownBy(published::getInputStream).isInstanceOf(IOException.class);
+        assertThat(Files.readString(foreign)).isEqualTo("foreign");
+    }
+
     @Test void namespaceSessionAndFinalLinksCannotGrantAccess() throws Exception
     {
         Path outside = Files.createDirectory(root.resolve("outside"));

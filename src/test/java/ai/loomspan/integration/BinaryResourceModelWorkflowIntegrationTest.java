@@ -77,7 +77,7 @@ class BinaryResourceModelWorkflowIntegrationTest {
    }
    var matcher=java.util.regex.Pattern.compile("ref://[0-9a-f-]{36}").matcher(bodies.getFirst()); assertThat(matcher.find()).isTrue(); String reference=matcher.group();
    assertThat(bodies).allSatisfy(body->assertThat(body).contains(reference));
-   assertThat(bodies.stream().filter(body->body.contains("CHILD_ANALYSIS"))).singleElement().satisfies(body->assertThat(body).contains("image/png"));
+   assertThat(bodies.stream().filter(body->body.contains("CHILD_ANALYSIS"))).singleElement().satisfies(body->assertThat(body).contains("image/png", "AQID"));
    assertThat(bodies.stream().filter(body->!body.contains("CHILD_ANALYSIS"))).allSatisfy(body->assertThat(body).doesNotContain("data:image/png"));
    assertThat(Files.readAllBytes(file)).containsExactly(1,2,3);
   }

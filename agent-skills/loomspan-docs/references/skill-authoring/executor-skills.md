@@ -428,3 +428,5 @@ Copy bytes into application-owned storage before returning when they must outliv
 the invocation. Return the application's durable identifier to the host.
 `BinaryResourceWorkflowIntegrationTest` demonstrates generation and upload through
 public invocation and deferred handoff across namespaces.
+
+Managed resources used as model media retain the requesting mission's authority. See [Java stream and metadata lifetime](../java-api/java-skills.md#mission-owned-binary-resources) for admitted I/O, metadata caching and best-effort cleanup limits.

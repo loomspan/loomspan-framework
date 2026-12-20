@@ -86,8 +86,7 @@ public final class ResourceOwner {
         {
             @Override public int read() throws IOException
             {
-                byte[] value = new byte[1];
-                return read(value, 0, 1) == -1 ? -1 : value[0] & 255;
+                access.enter(); try { return delegate.read(); } finally { access.leave(); }
             }
             @Override public int read(byte[] bytes, int offset, int length) throws IOException
             {
@@ -95,31 +94,26 @@ public final class ResourceOwner {
                 access.enter();
                 try
                 {
-                    byte[] scratch = new byte[length];
-                    int count = delegate.read(scratch, 0, length);
-                    return commit(() -> {
-                        if (count > 0) System.arraycopy(scratch, 0, bytes, offset, count);
-                        return count;
-                    });
+                    return delegate.read(bytes, offset, length);
                 }
                 finally { access.leave(); }
             }
             @Override public long skip(long count) throws IOException
             {
                 access.enter();
-                try { long skipped = delegate.skip(count); requireActive(); return skipped; }
+                try { return delegate.skip(count); }
                 finally { access.leave(); }
             }
             @Override public int available() throws IOException
             {
                 access.enter();
-                try { int available = delegate.available(); requireActive(); return available; }
+                try { return delegate.available(); }
                 finally { access.leave(); }
             }
-            @Override public synchronized void reset() throws IOException
+            @Override public void reset() throws IOException
             {
                 access.enter();
-                try { delegate.reset(); requireActive(); }
+                try { delegate.reset(); }
                 finally { access.leave(); }
             }
             @Override public void close() throws IOException { access.closeNormally(); }

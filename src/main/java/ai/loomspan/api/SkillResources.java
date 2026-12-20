@@ -7,6 +7,7 @@ import java.io.*;
  * determines whether expiry prevents publication; later expiry cannot undo publication.
  * Published paths and capacity remain owned until session completion, which fences access
  * immediately and requests asynchronous physical reclamation. Failed reclamation retains capacity.
+ * Readers follow the operation admission and settlement contract in {@link SkillResource}.
  * Callers own source streams; writer output is usable only during its callback. */
 public interface SkillResources {
  SkillResource create(@Nullable String path, @Nullable String contentType, InputStream input) throws IOException;

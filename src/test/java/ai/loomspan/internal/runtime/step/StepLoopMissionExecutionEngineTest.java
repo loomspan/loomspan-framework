@@ -1896,7 +1896,7 @@ class StepLoopMissionExecutionEngineTest {
     }
 
     @Test
-    void stepLoopSendsAttachmentMediaOnExecutionSteps() {
+    void stepLoopSendsAttachmentMediaOnExecutionSteps(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
         DefaultExecutionStateService stateService = new DefaultExecutionStateService(FIXED_CLOCK);
         ExecutionPlan plan = singleTaskPlan();
         PlanningService planningService = new InitializingPlanningService(stateService, plan);
@@ -1908,24 +1908,45 @@ class StepLoopMissionExecutionEngineTest {
                 {"stepAction":"FINAL_RESPONSE","finalResponse":"Finished"}
                 """);
         LoomspanSession session = ai.loomspan.internal.core.TestLoomspanSessions.withId("step-loop-attachment", "default:root-visible-skill", 3);
+        var binding = TestExecutionBindings.missionBinding(session);
+        var vfs = new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(directory);
+        var resource = ExecutionBindingScope.callWith(binding, () ->
+                vfs.register(session, imageResource("ticket.jpg", "SECRET_IMAGE_BYTES"), "/image"));
+        var worker = new AtomicReference<ai.loomspan.internal.core.MissionContext>();
+        var originalTool = tool("default:invoice-parser", "{\"vendor\":\"Acme\"}");
+        var observingTool = new BoundCapability(originalTool.metadata(), List.of(), (arguments, taskId, sources) -> {
+            var parent = ExecutionBindingScope.requireCurrent();
+            var child = new ai.loomspan.internal.core.MissionContext(session, "default:invoice-parser", taskId, parent.requireMission());
+            worker.set(child);
+            try (var childExecutor = Executors.newVirtualThreadPerTaskExecutor()) {
+                var work = new ai.loomspan.internal.runtime.MissionWorkExecutor(stateService, Duration.ofSeconds(5),
+                        childExecutor, new NoOpSessionUsageService());
+                return ExecutionBindingScope.supplyWith(parent.withMission(child), () ->
+                        work.execute(session, "default:invoice-parser", () -> "{\"vendor\":\"Acme\"}"));
+            }
+        });
 
         try (ExecutorService missionExecutor = Executors.newVirtualThreadPerTaskExecutor()) {
-            StepLoopMissionExecutionEngine engine = engine(stateService, planningService, missionExecutor, attachmentDefinition());
+            StepLoopMissionExecutionEngine engine = new StepLoopMissionExecutionEngine(planningService, stateService,
+                    Duration.ofSeconds(5), missionExecutor, new NoOpSessionUsageService(),
+                    new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(new ai.loomspan.internal.vfs.DefaultRefResolver(vfs)));
 
-            String response = executeMission(
+            String response = ExecutionBindingScope.supplyWith(binding, () -> executeMission(
                     engine,
                     session,
                     attachmentDefinition(),
                     "Extract ticket",
-                    Map.of("image", imageResource("ticket.jpg", "SECRET_IMAGE_BYTES")),
+                    Map.of("image", resource),
                     chatClient,
-                    List.of(tool("default:invoice-parser", "{\"vendor\":\"Acme\"}")));
+                    List.of(observingTool)));
 
             assertThat(response).isEqualTo("Finished");
         }
 
         assertThat(chatClient.userMediaSeen()).hasSize(2);
-        assertStepAttachmentRecord(session, "/image", "resource");
+        assertThat(worker.get()).isNotSameAs(binding.requireMission());
+        assertThat(worker.get().lifecycle().resourcesEligible()).isFalse();
+        assertStepAttachmentRecord(session, "/image", resource.getDescription());
         assertThat(chatClient.userMediaSeen()).allSatisfy(media -> assertThat(media.mimeType().toString()).isEqualTo("image/jpeg"));
         assertThat(chatClient.userMessagesSeen()).hasSize(2);
         assertThat(chatClient.userMessagesSeen()).allSatisfy(message -> assertThat(message)
@@ -4376,8 +4397,11 @@ class StepLoopMissionExecutionEngineTest {
                 ai.loomspan.internal.model.ModelInteractionRequest request) {
             systemMessagesSeen.add(request.systemPrompt());
             userMessagesSeen.add(request.input().userText());
-            request.input().attachments().forEach(attachment -> userMediaSeen.add(
-                    new CapturedMedia(MimeType.valueOf(attachment.contentType()), attachment.resource())));
+            request.input().attachments().forEach(attachment -> {
+                try (var input = attachment.resource().getInputStream()) { input.readAllBytes(); }
+                catch (java.io.IOException failure) { throw new java.io.UncheckedIOException(failure); }
+                userMediaSeen.add(new CapturedMedia(MimeType.valueOf(attachment.contentType()), attachment.resource()));
+            });
             if (responses.peekFirst() == BLOCK_UNTIL_INTERRUPTED) {
                 responses.removeFirst();
                 try {

@@ -38,7 +38,7 @@ public final class StoredResource extends AbstractResource implements ai.loomspa
         try {
             invocation.requireActive();
             String cached = shared.sha256;
-            if (cached != null) return invocation.commit(() -> cached);
+            if (cached != null) return cached;
             java.security.MessageDigest digest;
             try { digest = java.security.MessageDigest.getInstance("SHA-256"); }
             catch (java.security.NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
@@ -47,7 +47,7 @@ public final class StoredResource extends AbstractResource implements ai.loomspa
                 while ((count = input.read(buffer)) != -1) digest.update(buffer, 0, count);
             }
             String result = java.util.HexFormat.of().formatHex(digest.digest());
-            return invocation.commit(() -> { shared.sha256 = result; return result; });
+            shared.sha256 = result; return result;
         } catch (IOException ex) { throw failure(ex); }
     }
     boolean host() { return length < 0; }
@@ -57,14 +57,14 @@ public final class StoredResource extends AbstractResource implements ai.loomspa
     @Override public long contentLength() throws IOException {
         try {
             invocation.requireActive();
-            if (!host()) return invocation.commit(() -> length);
+            if (!host()) return length;
             long size = 0;
             try (InputStream input = getInputStream()) {
                 byte[] buffer = new byte[8192]; int count;
                 while ((count = input.read(buffer)) != -1) size = Math.addExact(size, count);
             }
             long result = size;
-            return invocation.commit(() -> result);
+            return result;
         } catch (IOException ex) { throw failure(ex); }
     }
     @Override public boolean exists() { requireActive(); return true; }
@@ -87,7 +87,7 @@ public final class StoredResource extends AbstractResource implements ai.loomspa
                 @Override public int read(byte[] bytes, int offset, int length) throws IOException { try { return in.read(bytes, offset, length); } catch (IOException ex) { throw failure(ex); } }
                 @Override public long skip(long count) throws IOException { try { return in.skip(count); } catch (IOException ex) { throw failure(ex); } }
                 @Override public int available() throws IOException { try { return in.available(); } catch (IOException ex) { throw failure(ex); } }
-                @Override public synchronized void reset() throws IOException { try { in.reset(); } catch (IOException ex) { throw failure(ex); } }
+                @Override public void reset() throws IOException { try { in.reset(); } catch (IOException ex) { throw failure(ex); } }
                 @Override public void close() throws IOException { try { super.close(); } catch (IOException ex) { throw failure(ex); } }
             };
         } catch (IOException ex) { throw failure(ex); }

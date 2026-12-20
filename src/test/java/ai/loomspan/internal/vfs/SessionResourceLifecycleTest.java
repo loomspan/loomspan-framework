@@ -408,25 +408,25 @@ class SessionResourceLifecycleTest
         assertThat(sourceCloses).hasValue(0);
     }
 
-    @Test void blockedReaderCannotDeliverBytesAfterRevocation() throws Exception
+    @Test void admittedReadUsesCallerBufferAndCompletesAfterOwnerExpiry() throws Exception
     {
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var closed = new CountDownLatch(1);
         var session = TestLoomspanSessions.withId("reader", "default:entry", 2);
         var owner = owner(session);
-        var delivered = new byte[]{9};
+        var delivered = new byte[]{9, 9, 9};
         var failure = new AtomicReference<Throwable>();
         var finished = new CountDownLatch(1);
         InputStream input = owner.track(new InputStream() {
             @Override public int read() { throw new AssertionError("bulk path expected"); }
             @Override public int read(byte[] bytes, int offset, int length) throws IOException {
-                entered.countDown(); awaitRelease(release); bytes[offset] = 1; return 1;
+                entered.countDown(); awaitRelease(release); assertThat(bytes).isSameAs(delivered); assertThat(offset).isEqualTo(1); assertThat(length).isEqualTo(1); bytes[offset] = 1; return 1;
             }
             @Override public void close() { closed.countDown(); }
         });
         Thread.startVirtualThread(() -> {
-            try { input.read(delivered); } catch (Throwable problem) { failure.set(problem); }
+            try { assertThat(input.read(delivered, 1, 1)).isEqualTo(1); } catch (Throwable problem) { failure.set(problem); }
             finally { finished.countDown(); }
         });
         try {
@@ -439,9 +439,66 @@ class SessionResourceLifecycleTest
             assertThat(closed.getCount()).isEqualTo(1);
         } finally { release.countDown(); }
         assertThat(finished.await(5, TimeUnit.SECONDS)).isTrue();
-        assertThat(failure.get()).isInstanceOf(IOException.class);
-        assertThat(delivered).containsExactly(9);
+        assertThat(failure.get()).isNull();
+        assertThat(delivered).containsExactly(9, 1, 9);
         assertThat(closed.await(5, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test void independentReadersSettleAfterExpiry() throws Exception
+    {
+        var session = TestLoomspanSessions.withId("independent", "default:entry", 2);
+        var owner = owner(session);
+        var sibling = owner(session);
+        var entered = new CountDownLatch(2);
+        var releases = new CountDownLatch[]{new CountDownLatch(1), new CountDownLatch(1)};
+        var closed = new CountDownLatch[]{new CountDownLatch(1), new CountDownLatch(1)};
+        var closes = new AtomicInteger[]{new AtomicInteger(), new AtomicInteger()};
+        var inputs = new InputStream[2];
+        for (int index = 0; index < 2; index++) {
+            int reader = index;
+            inputs[index] = owner.track(new InputStream() {
+                public int read() throws IOException { entered.countDown(); awaitRelease(releases[reader]); return reader + 7; }
+                public void close() { closes[reader].incrementAndGet(); closed[reader].countDown(); }
+            });
+        }
+        try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+             var independent = sibling.track(new java.io.ByteArrayInputStream(new byte[]{42}))) {
+            var first = executor.submit((java.util.concurrent.Callable<Integer>)inputs[0]::read);
+            var second = executor.submit((java.util.concurrent.Callable<Integer>)inputs[1]::read);
+            try {
+                assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+                expire(owner);
+                assertThat(independent.read()).isEqualTo(42);
+                releases[0].countDown();
+                assertThat(first.get(5, TimeUnit.SECONDS)).isEqualTo(7);
+                assertThat(closed[0].await(5, TimeUnit.SECONDS)).isTrue();
+                assertThat(second.isDone()).isFalse();
+                assertThat(closes[1]).hasValue(0);
+            } finally { releases[0].countDown(); releases[1].countDown(); }
+            assertThat(second.get(5, TimeUnit.SECONDS)).isEqualTo(8);
+            assertThat(closed[1].await(5, TimeUnit.SECONDS)).isTrue();
+            for (int index = 0; index < 2; index++) { inputs[index].close(); assertThat(closes[index]).hasValue(1); }
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void bulkTransfersStopAtNextDeniedRead(boolean transfer) throws Exception
+    {
+        var owner = owner(TestLoomspanSessions.withId("bulk", "default:entry", 2));
+        var calls = new AtomicInteger();
+        var output = new java.io.ByteArrayOutputStream();
+        try (var input = owner.track(new InputStream() {
+            public int read() { throw new AssertionError("bulk expected"); }
+            public int read(byte[] bytes, int offset, int length) {
+                calls.incrementAndGet(); bytes[offset] = 42; expire(owner); return 1;
+            }
+        })) {
+            assertThatThrownBy(() -> { if (transfer) input.transferTo(output); else input.readAllBytes(); })
+                    .isInstanceOf(IOException.class);
+            assertThat(calls).hasValue(1);
+            if (transfer) assertThat(output.toByteArray()).containsExactly(42);
+        }
     }
 
     @Test void blockedCloseDoesNotDelayOtherStreamsOrLogicalRevocation() throws Exception

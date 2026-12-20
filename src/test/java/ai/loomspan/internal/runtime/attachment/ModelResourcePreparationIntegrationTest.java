@@ -24,6 +24,101 @@ import static org.mockito.ArgumentMatchers.*;
 
 class ModelResourcePreparationIntegrationTest {
     @TempDir Path directory;
+    @Test void lateMediaIoAndCloseFailurePreserveOriginalCancellationAndTrace() throws Exception {
+        for (boolean step : List.of(false, true)) {
+            var session = TestLoomspanSessions.create(8, "default:test-entry");
+            var binding = TestExecutionBindings.missionBinding(session);
+            var state = new DefaultExecutionStateService(Clock.systemUTC());
+            var planner = mock(PlanningService.class);
+            var primary = new IllegalStateException("request cancelled during admitted media read");
+            var late = new java.io.IOException("late media I/O");
+            var closed = new CountDownLatch(1);
+            var opens = new AtomicInteger();
+            var source = new ByteArrayResource(new byte[]{1, 2, 3}) {
+                public java.io.InputStream getInputStream() throws java.io.IOException {
+                    if (opens.incrementAndGet() == 1) return super.getInputStream();
+                    return new java.io.InputStream() {
+                        public int read() throws java.io.IOException {
+                            binding.requireMission().lifecycle().beginCancellation(binding, primary,
+                                    () -> state.recordFailure(session, primary, Map.of("message", primary.getMessage())));
+                            throw late;
+                        }
+                        public void close() throws java.io.IOException {
+                            closed.countDown(); throw new java.io.IOException("media cleanup failed");
+                        }
+                    };
+                }
+            };
+            var vfs = new SessionLocalVirtualFileSystem(directory.resolve("failure-" + step));
+            var reference = ExecutionBindingScope.callWith(binding, () -> vfs.register(session, source, "/file").reference());
+            var materializer = new DefaultMissionInputMaterializer(new DefaultRefResolver(vfs));
+            when(planner.initializePlan(eq(session), any(), any(), any(), any(), any())).thenAnswer(invocation -> {
+                var plan = new ExecutionPlan("media-failure-plan", "default:test-entry", Instant.now(), List.of());
+                state.storePlan(plan); return Optional.of(plan);
+            });
+            ai.loomspan.internal.model.ModelInteraction model = request -> {
+                try (var input = request.input().attachments().getFirst().resource().getInputStream()) {
+                    input.readAllBytes(); throw new AssertionError("late I/O must fail");
+                } catch (java.io.IOException failure) {
+                    assertThat(failure).hasRootCause(late);
+                    throw new java.io.UncheckedIOException(failure);
+                }
+            };
+            try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                MissionExecutionEngine engine = step
+                        ? new StepLoopMissionExecutionEngine(planner, state, Duration.ofSeconds(10), executor, new NoOpSessionUsageService(), materializer)
+                        : new DefaultMissionExecutionEngine(planner, state, new MissionWorkExecutor(state, Duration.ofSeconds(10), executor, new NoOpSessionUsageService()), materializer);
+                assertThatThrownBy(() -> ExecutionBindingScope.supplyWith(binding, () -> engine.executeMission(session,
+                        definition(true), "media", Map.of("file", reference), model, List.of(), true, null))).isSameAs(primary);
+            }
+            assertThat(closed.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(binding.requireMission().lifecycle().primaryCancellation().orElseThrow().cause()).isSameAs(primary);
+            var records = new ArrayList<TraceRecord>(); session.readTraceRecords(records::add);
+            assertThat(records.stream().filter(record -> record.recordType() == TraceRecordType.ERROR_RECORDED).toList())
+                    .singleElement().satisfies(record -> {
+                        assertThat(record.sessionId()).isEqualTo(session.getSessionId());
+                        assertThat(record.data().path("exceptionMessage").asString()).isEqualTo(primary.getMessage());
+                        assertThat(record.frameId()).isNotBlank();
+                    });
+        }
+    }
+    @Test void bothEnginesReadRequestMediaUnderRequestingMission() throws Exception {
+        for (boolean step : List.of(false, true)) {
+            var session = TestLoomspanSessions.create(8, "default:test-entry");
+            var binding = TestExecutionBindings.missionBinding(session);
+            var state = new DefaultExecutionStateService(Clock.systemUTC());
+            var planner = mock(PlanningService.class);
+            var vfs = new SessionLocalVirtualFileSystem(directory.resolve("media-" + step));
+            var reference = ExecutionBindingScope.callWith(binding, () -> vfs.register(session, new ByteArrayResource(new byte[]{1,2,3}), "/file").reference());
+            var materializer = new DefaultMissionInputMaterializer(new DefaultRefResolver(vfs));
+            when(planner.initializePlan(eq(session), any(), any(), any(), any(), any())).thenAnswer(invocation -> {
+                var plan = new ExecutionPlan("media-plan", "default:test-entry", Instant.now(), List.of());
+                state.storePlan(plan); return Optional.of(plan);
+            });
+            var retained = new java.util.concurrent.atomic.AtomicReference<org.springframework.core.io.Resource>();
+            var calls = new AtomicInteger();
+            ai.loomspan.internal.model.ModelInteraction model = request -> {
+                calls.incrementAndGet();
+                var media = request.input().attachments().getFirst().resource();
+                retained.set(media);
+                try (var input = media.getInputStream()) {
+                    assertThat(input.readAllBytes()).containsExactly(1, 2, 3);
+                } catch (java.io.IOException ex) { throw new java.io.UncheckedIOException(ex); }
+                return ai.loomspan.internal.model.ModelInteractionResult.content(step
+                        ? "{\"stepAction\":\"FINAL_RESPONSE\",\"finalResponse\":\"done\"}" : "done");
+            };
+            try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                MissionExecutionEngine engine = step
+                        ? new StepLoopMissionExecutionEngine(planner, state, Duration.ofSeconds(10), executor, new NoOpSessionUsageService(), materializer)
+                        : new DefaultMissionExecutionEngine(planner, state, new MissionWorkExecutor(state, Duration.ofSeconds(10), executor, new NoOpSessionUsageService()), materializer);
+                assertThat(ExecutionBindingScope.supplyWith(binding, () -> engine.executeMission(session,
+                        definition(true), "media", Map.of("file", reference), model, List.of(), true, null))).isEqualTo("done");
+            }
+            assertThat(calls).hasValue(1);
+            session.completeResources();
+            assertThatThrownBy(retained.get()::getInputStream).isInstanceOf(java.io.IOException.class);
+        }
+    }
     @Test void bothEnginesRejectUnknownResourceReferencesBeforePlanningOrModelWork() throws Exception {
         for (boolean step : List.of(false, true)) {
             var session = TestLoomspanSessions.create(8, "default:test-entry");

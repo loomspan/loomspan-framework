@@ -339,6 +339,21 @@ usage and HTTP success followed by local decoding failure.
 
 ## Mission-owned binary resources
 
+Managed streams authorize each underlying read, skip, reset and availability operation
+at entry. An admitted operation may update the original caller buffer and deliver an
+entire document after expiry; the next operation fails. Bulk transfers stop at the
+next denied read. Close always remains available. Expiry requests best-effort close
+after active operations settle, without an additional shutdown wait; stuck I/O or
+close can retain resources indefinitely.
+
+Metadata requests authorize entry, including cache hits. Known values need no content
+read. Host length scans on demand; admitted EOF can complete length or digest after
+expiry, while a scan needing another read fails. Only complete successful digests,
+including synchronous scan close, enter the shared registration cache. Expiry cleanup
+may close asynchronously; its failure does not retract a completed result. Authorized
+consumers can reuse the digest after its computing owner expires. An expired handle
+cannot use the cache. Hosts own content stability.
+
 Executor methods obtain `SkillResources` from `invocation.resources()`.
 Create content with `create(path, contentType, input)` or
 `create(path, contentType, output -> { output.write(bytes); })`.

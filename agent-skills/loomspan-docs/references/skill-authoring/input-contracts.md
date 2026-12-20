@@ -225,3 +225,5 @@ DTOs, maps, lists and arrays. Validation and pending or released handoffs do not
 read their content. Keep host bytes stable and available until execution finishes;
 Loomspan does not delete the originals. `BinaryResourceAdmissionIntegrationTest`
 verifies Object and Map entry points and deferred execution.
+
+Managed resources used as model media retain the requesting mission's authority. See [Java stream and metadata lifetime](../java-api/java-skills.md#mission-owned-binary-resources) for admitted I/O, metadata caching and best-effort cleanup limits.
