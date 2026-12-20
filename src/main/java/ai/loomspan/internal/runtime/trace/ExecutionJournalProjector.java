@@ -369,7 +369,7 @@ public final class ExecutionJournalProjector
      * tool execution inputs, or the skill result returned by invoke(). The
      * heuristic is not a guarantee that all sensitive data has been identified.
      * Do not extend this exception to other paths or broaden its rules without
-     * an explicit product decision. See ai/thoughts/framework-feature-design-lens.md.
+     * an explicit product decision. See ai/framework-feature-design-lens.md.
      */
     private JsonNode sanitize(JsonNode node)
     {

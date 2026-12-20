@@ -4,7 +4,7 @@
 maximizing correctness.** Prefer an understandable runtime with a
 known limitation to one that handles more cases through parallel machinery.
 
-The [ticket review](../commands/review_ticket.md) starts with a presumption
+The [ticket review](commands/review_ticket.md) starts with a presumption
 against adding machinery to the core. The proposal carries the burden of
 proof. Accepting a known limitation, narrowing supported behavior or leaving
 a problem unsolved are legitimate recommendations. The reviewer need not

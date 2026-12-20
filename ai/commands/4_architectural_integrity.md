@@ -11,7 +11,7 @@ than certifying the plan. This step is read-only. Do not implement, edit the
 plans, record acceptance or create a review file.
 
 Apply the plan review method in [review_ticket.md](review_ticket.md) and the
-[V1 rules](../thoughts/v1-ticket-review-rules.md). Include production obligations
+[V1 rules](../v1-ticket-review-rules.md). Include production obligations
 introduced by the testing plan. Use the Step Report below in place of the
 manual chat format. Keep plan authorship and review independent.
 

@@ -50,7 +50,7 @@ Report the updated paths and decisions. No separate acceptance file is needed.
    list or inclusive range. Default to tickets under `ai/thoughts/tickets/`.
    Only review plans when given a plan path or asked to do so. Resolve plan
    IDs under `ai/thoughts/plans/`, excluding testing companions.
-2. Read [the V1 runtime principles and scoring guide](../thoughts/v1-ticket-review-rules.md),
+2. Read [the V1 runtime principles and scoring guide](../v1-ticket-review-rules.md),
    repository guidance, the tickets and their linked design decisions.
    Identify the V1 outcome, callers and requirements that could add shared
    coordination. Treat open implementation choices as conditional risks.
@@ -84,7 +84,7 @@ and ticket ID. Keep contained work together. Do not append a ticket review.
 The proposal must justify adding machinery. The reviewer does not owe an
 equally correct alternative. Keep the core simpler when the evidence is tied.
 
-1. Apply [Prevent parallel machinery](../thoughts/v1-ticket-review-rules.md#prevent-parallel-machinery).
+1. Apply [Prevent parallel machinery](../v1-ticket-review-rules.md#prevent-parallel-machinery).
    Trace the existing owner and identify what the proposal makes a second
    path decide, mirror, restore or keep in sync. Use conditional language
    for choices the reviewed material leaves open.

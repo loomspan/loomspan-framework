@@ -38,7 +38,7 @@ When this command is invoked:
    - Related implementation plans
    - Any JSON/data files mentioned
    - Read these yourself in the main context before starting broader research steps
-   - For Loomspan framework work, read `ai/thoughts/framework-feature-design-lens.md` completely before forming compatibility conclusions
+   - For Loomspan framework work, read `ai/framework-feature-design-lens.md` completely before forming compatibility conclusions
 
 2. **Read the ticket's optional `Pipeline notes`**:
    - Treat a note as advance context for the specific intentional exception it describes

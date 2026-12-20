@@ -29,7 +29,7 @@ Before editing in either plan-led or ticket-led execution:
   Keep unrelated cleanup out of scope and never use destructive Git commands
   to recreate a clean state.
 - For framework work, read the canonical policy in
-  `ai/thoughts/framework-feature-design-lens.md`. When no plan supplies the
+  `ai/framework-feature-design-lens.md`. When no plan supplies the
   assessment, directly classify affected surfaces and assess compatibility
   and Java-to-Go boundary-coordination constraints. Follow the repository's
   closed API allowlist; a generic SPI category does not establish a Loomspan SPI.

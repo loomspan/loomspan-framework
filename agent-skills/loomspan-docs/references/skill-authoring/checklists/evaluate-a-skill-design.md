@@ -134,7 +134,7 @@ If the current knowledge base does not document the safeguard, verify it through
 
 ## 9. Apply the Framework Feature Lens
 
-When authoring friction suggests a framework change, stop treating the workaround as an automatic requirement. In the Loomspan source repository, evaluate the request through `ai/thoughts/framework-feature-design-lens.md`.
+When authoring friction suggests a framework change, stop treating the workaround as an automatic requirement.
 
 Ask especially:
 

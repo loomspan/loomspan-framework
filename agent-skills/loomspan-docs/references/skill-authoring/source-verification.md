@@ -99,7 +99,7 @@ Source code alone does not reliably establish:
 - what future compatibility the project intends;
 - whether a convenience conflicts with Loomspan's design values.
 
-Use the authoring guide for that reasoning. When working in the Loomspan source repository, also consult `ai/thoughts/framework-feature-design-lens.md`.
+Use the authoring guide for that reasoning.
 
 ## Stable Reference Style
 

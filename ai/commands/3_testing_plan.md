@@ -57,7 +57,7 @@ Create a short, explicit list of:
 - **Authoring claims requiring evidence** when the change affects `agent-skills/loomspan-docs/references/skill-authoring/` guidance
 - **Protected compatibility paths** and their evidence, plus **intentionally removed obsolete paths**
 
-Tests establish existing behavior but do not independently establish a supported compatibility promise. Use the canonical categories from `ai/thoughts/framework-feature-design-lens.md`: Application API, Supported SPI, Configuration and manifest contracts, Persisted or serialized contracts, Ephemeral diagnostic formats, and Internal or accidentally exposed implementation.
+Tests establish existing behavior but do not independently establish a supported compatibility promise. Use the canonical categories from `ai/framework-feature-design-lens.md`: Application API, Supported SPI, Configuration and manifest contracts, Persisted or serialized contracts, Ephemeral diagnostic formats, and Internal or accidentally exposed implementation.
 
 When the work affects the Loomspan Console application-adapter REST/SSE, acquisition, problem, or consumed NDJSON boundary, carry forward the Java-to-Go boundary-coordination scope defined by the ticket and plan and cover the affected executable fixtures, exact release-string rejection, and observable semantics.
 

@@ -2,12 +2,11 @@
 
 ## How to resume
 
-Continue design in the Windows checkout at `C:\opendev\code\loomspan-framework`.
+Use the Windows checkout at `C:\opendev\code\loomspan-framework`.
 Read the repository guidance and this file. The session resource implementation
-is in place. **Descriptor support is a proposed Framework enhancement.** Resume
-with the first open decision below. Discuss one decision at a time, recommend
-the simplest approach, and record agreements here before moving on. Finish
-scoping before creating tickets or implementing changes.
+is in place. **V1 design is complete. Descriptor support remains a proposed
+Framework enhancement.** All four design decisions are settled. Use the
+agreements and verification targets below for implementation planning.
 
 Preserve the agreements below. Fill in routine implementation details from the
 code and tests. Revisit an agreement only if concrete evidence warrants it.
@@ -48,7 +47,7 @@ Combine an explicit **`$resource` property on the producing side** with
   resource or change visible to other consumers. A lightweight read-only view
   is a possible implementation.
 - The descriptor conveys no extra authority. Use Framework's existing reference
-  parsing, session checks and invocation lifetime. Keep filenames descriptive
+  parsing, session checks and resource lifetime rules. Keep filenames descriptive
   and separate from storage paths. A descriptor cannot grant access to a file,
   URL, another session or expired content.
 
@@ -107,6 +106,45 @@ Combine an explicit **`$resource` property on the producing side** with
 
 V1 adds no automatic metadata propagation, cross-skill metadata tracking,
 custom serialization or Java convenience API.
+
+### Model and attachment handling
+
+Both model input markers accept a bare reference or the same closed descriptor
+using the existing `type: string` shorthand. They remain mutually exclusive.
+The receiving skill determines whether the model gets file contents.
+
+- `x-loomspan-resource: true` validates the reference and any supplied metadata.
+  Preserve the complete descriptor as JSON through planning and child bindings.
+  The model can use the supplied filename and MIME type to select and forward
+  the document. This step neither reads the bytes nor sends media to the model.
+- `x-loomspan-attachment: true` resolves the resource with its effective filename
+  and content type and uses the existing model media path. Preserve size limits,
+  provider restrictions and any applicable allowed-type and signature checks.
+  Declared metadata cannot bypass validation. Executors still reject this marker.
+- Ordinary JSON stays literal. Provider-facing input schema copies describe both
+  accepted representations at marked leaves and omit Loomspan annotations.
+  Preserve the descriptor's `$resource` property.
+- V1 adds no attachment configuration, content detection, media conversion or
+  descriptor-specific model instructions.
+
+## Authoring documentation acceptance criteria
+
+Update the README and the Loomspan authoring skill used by AI companions.
+Lead with **Does the model need to read the file?** Explain why a marked
+`type: string` accepts either a reference or a descriptor. Include a quick
+decision table and two complete receiving skill examples using the same
+`invoice.pdf` descriptor from the workflow below.
+
+| Model task | Marker |
+| --- | --- |
+| Select by filename or MIME type, or forward to another skill | `x-loomspan-resource: true` |
+| Ask an email skill to send the PDF as an email attachment | `x-loomspan-resource: true` |
+| Summarize a PDF, extract an invoice balance or describe an image | `x-loomspan-attachment: true` |
+
+In the first example, show the model forwarding the full descriptor to an
+email skill. Explain that the email skill reads the bytes to send the file.
+In the second, show the receiving model examining the PDF to extract the
+outstanding balance. Identify what the model receives in each example.
 
 ## Authoring example and motivating workflow
 
@@ -201,7 +239,7 @@ Use the implemented API as the baseline.
 - `SkillResources.resolve(Object)` accepts a live Framework handle or reference.
   `InvocationSkillResources` and `SessionLocalVirtualFileSystem` enforce access.
   A later skill resolves a fresh handle in the same session. Handles and
-  open readers expire with the invocation. `SkillResource` extends Spring
+  open readers retain their existing lifetime rules. `SkillResource` extends Spring
   `Resource` and exposes `getFilename()`, `contentType()`, `getInputStream()`,
   `contentLength()`, `sha256()` and `reference()`. Keep streaming and repeatable
   reads. Avoid opening content just to describe or forward it.
@@ -224,13 +262,6 @@ Use the implemented API as the baseline.
   attachment request should deliver media to a model. Preserve attachment
   validation, limits, diagnostic fidelity and the repository's public API rules.
 
-## Open decisions in discussion order
-
-4. **Model and attachment handling.** Decide how descriptors travel through
-   planning, child bindings, provider schema copies and explicit attachment
-   inputs. Keep resource-only forwarding free of media reads. Define how
-   supplied metadata interacts with allowed types and signature checks.
-
 ## Verification targets for implementation planning
 
 Exercise a producer, transform and consumer end to end. Pass the same JSON
@@ -240,6 +271,9 @@ and no extra storage charge. Include bare references, zero bytes, nulls,
 invalid and foreign references, expired access and cancellation. Cover
 renamed and dropped inputs, direct and child calls, typed Java inputs,
 generic maps, repeated forwarding and model media selection.
+Verify that planning and child forwarding preserve the descriptor without
+opening a reader, provider schemas accept both forms, and explicit attachments
+use effective metadata while enforcing existing media restrictions.
 
 Start with `InputReferenceTraversalTest`, `InvocationSkillResourcesTest`,
 `ExecutorInputTransformIntegrationTest`, `ExecutorOutputTransformIntegrationTest`,
