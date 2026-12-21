@@ -71,6 +71,17 @@ plan. Do not infer fast-track or direct mode yourself.
 
 ## Implementation Philosophy
 
+On every profile, apply [Design lens judgment](shared/automation-protocol.md#design-lens-judgment)
+when targeted reconnaissance or implementation reveals a material consequence
+the ticket or plan did not account for. For example, a supposedly local
+change may require coordinating every execution. If new evidence warrants
+revising an agreed requirement, deliberate constraint, scope boundary or
+accepted architectural responsibility, pause affected work and follow the
+shared escalation protocol. Reassess light-profile eligibility and include
+any required upgrade in the same escalation. Resolve ordinary implementation
+refinements autonomously within the existing mismatch and architectural
+drift rules. Do not repeat design review or recreate skipped planning work.
+
 Plans and ticket-led checklists guide the implementation, but reality can be
 messy. Your job is to:
 - Follow the plan or ticket's intent while adapting to what you find

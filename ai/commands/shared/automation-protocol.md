@@ -110,6 +110,31 @@ an architectural expansion. In standalone work ask directly before proceeding.
 When the developer has already directed removal of the identified drift,
 proceed with that correction without asking again.
 
+## Design lens judgment
+
+This section applies only to implementation planning (Step 2) and discoveries
+during implementation (Step 5), including ticket-led work. It adds no duties
+to research, test planning, architectural review or code review.
+
+Use the [design lens](../../framework-feature-design-lens.md) to resolve open
+technical choices within the agreed outcome and boundaries. Revisit a settled
+decision only when new, concrete evidence materially changes its justification.
+For example, a verified existing owner may eliminate the need for a second
+lifecycle explicitly required by the ticket. A preference for another design
+or a cost the developer already considered is insufficient.
+
+If that evidence warrants changing an agreed requirement, constraint, scope
+or boundary, the developer must decide even when the alternative is clear.
+Pause dependent work. In standalone mode ask directly. In pipeline mode use
+the existing `needs-developer` report below. Identify the decision and source
+evidence, explain the consequence, and lead the recommendation with
+“I recommend reconsidering…”. Offer the simplest viable alternative, including
+no framework change when warranted. Combine any architectural drift or
+required profile upgrade into the same focused question.
+
+Otherwise proceed without a separate lens report or approval. Preserve the
+existing rules for profile reassessment, architectural drift and mismatches.
+
 ## Tests and diagnostic artifacts
 
 In every mode, test current behavior. Keep PR and ticket IDs out of tests,
@@ -119,9 +144,9 @@ dumps. Maintained contract fixtures and tests of current diagnostics are valid.
 
 ## Pipeline-Mode Judgment
 
-In pipeline mode there is no developer inside the step's context. Use repository evidence and prior artifacts to make ordinary technical decisions autonomously. Profile reassessment and architectural drift override the ordinary technical-escalation threshold below.
+In pipeline mode there is no developer inside the step's context. Use repository evidence and prior artifacts to make ordinary technical decisions autonomously. Profile reassessment and architectural drift override the ordinary technical-escalation threshold below. In Steps 2 and 5 only, the escalation rule in [Design lens judgment](#design-lens-judgment) also overrides that threshold.
 
-Ask for the developer only when a decision materially affects observable behavior, compatibility, security, correctness, or scope and cannot be resolved confidently from the ticket, repository, or prior artifacts. Do not escalate naming choices, routine implementation details, or a clearly best-supported option.
+Ask for the developer only when a decision materially affects observable behavior, compatibility, security, correctness, or scope and cannot be resolved confidently from the ticket, repository, or prior artifacts. Do not escalate naming choices, routine implementation details, or a clearly best-supported option within your authority. In Steps 2 and 5, apply [Design lens judgment](#design-lens-judgment) before treating a settled decision as open.
 
 When escalation is necessary:
 

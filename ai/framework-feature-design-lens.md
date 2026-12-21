@@ -71,7 +71,9 @@ Before inventing a new abstraction, state model, lifecycle, identifier, extensio
 
 Minimize technical debt in both the destination design and the transition. Avoid duplicate authorities, parallel implementations of the same rule, unused payload fields, speculative generalization, compatibility machinery without a protected contract, and temporary paths with no concrete removal plan. The simplest coherent final state matters more than preserving an internal decomposition merely because it already exists.
 
-Research and ticket planning are also opportunities to evaluate the code and concepts encountered. If investigation finds dead code, an unreachable branch, an unused abstraction or parameter, duplicated functionality, or a concept that appears to provide little framework value, flag it explicitly for the developer with source evidence and a recommendation. Do not silently design around it or preserve it as an unquestioned constraint. Remove it within the proposed work when that removal is clearly in scope; otherwise bring it to the developer's attention for a deliberate decision rather than expanding the ticket without agreement.
+Research documents current behavior, ownership and usage within the question being investigated. Include source evidence that contradicts a ticket assumption and state the limits of the investigation. Leave judgments about reuse, value and removal to implementation planning.
+
+During planning, evaluate relevant evidence of duplicate responsibilities, unreachable paths or unused abstractions. Explain how it affects the proposed design. Include removal only when clearly in scope. If the evidence warrants revising an agreed requirement or expanding scope, bring the decision to the developer with a recommendation. Leave unrelated cleanup alone.
 
 ### 2. Design for capable production models
 
@@ -199,7 +201,7 @@ Use the questions that are relevant to the proposal. They are prompts for discus
 - Does the proposal introduce a second representation, authority, abstraction, or execution path for functionality the framework already has?
 - What technical debt does the proposal remove, retain, or create?
 - Are any proposed fields, parameters, identifiers, interfaces, beans, compatibility paths, or intermediate values derivable, unused, or speculative?
-- Did source research uncover dead code, unreachable branches, duplicated functionality, or low-value concepts that should be removed or brought to the developer's attention?
+- How does evidence of unused paths or duplicated responsibilities affect the proposed design and the scope of any removal?
 
 ### Developer understanding
 
@@ -247,7 +249,11 @@ Use the questions that are relevant to the proposal. They are prompts for discus
 
 ## Applying the Lens
 
-Feature research and plans should summarize the relevant tradeoffs rather than claiming that a proposal simply "follows" this document. At minimum, the analysis should identify:
+Implementation planning owns the design assessment. Use the questions and topics below in proportion to the change. Explain material choices and tradeoffs in the existing plan sections. Skip irrelevant topics. All required contract, compatibility, safeguard and documentation assessments still apply.
+
+Research supplies the facts for this assessment. It does not evaluate alternatives, recommend changes or seek out technical debt. For ticket-led implementation, apply the relevant principles to discoveries within the existing investigation and verification scope.
+
+Consider the following when relevant:
 
 1. the developer problem being solved;
 2. why it is a framework responsibility;
@@ -262,6 +268,6 @@ Feature research and plans should summarize the relevant tradeoffs rather than c
 11. an explicit shim/no-shim decision, with justification and a removal condition for any temporary mechanism;
 12. for a versioned cross-component protocol, an explicit compatibility-marker decision with its semantic rationale;
 13. the existing framework concepts and functionality investigated for reuse, what will be reused or simplified, and why any genuinely new concept is necessary;
-14. technical-debt effects and any dead, duplicated, unused, unreachable, or low-value code or concepts discovered during research, including whether removal is in scope or requires a separate developer decision.
+14. technical-debt effects of the design, including whether removing obsolete or duplicated behavior is within scope.
 
 When principles pull in different directions, document the tradeoff. The purpose of this lens is not to eliminate judgment; it is to make that judgment deliberate, consistent, and reviewable.

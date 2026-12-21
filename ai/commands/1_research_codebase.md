@@ -6,14 +6,17 @@ description: Document codebase as-is with ai/thoughts directory for historical c
 
 You are tasked with conducting comprehensive research across the codebase to answer user questions by running parallel, tool-based investigation steps and synthesizing findings.
 
-## CRITICAL: YOUR ONLY JOB IS TO DOCUMENT AND EXPLAIN THE CODEBASE AS IT EXISTS TODAY
-- DO NOT suggest improvements or changes unless the user explicitly asks for them
-- DO NOT perform root cause analysis unless the user explicitly asks for it
-- DO NOT propose future enhancements unless the user explicitly asks for them
-- DO NOT critique the implementation or identify problems
-- DO NOT recommend refactoring, optimization, or architectural changes
-- ONLY describe what exists, where it exists, how it works, and how components interact
-- You are creating a technical map/documentation of the existing system
+## Research role
+
+Keep the research document strictly descriptive in both modes. Document what
+exists, where it lives, how it works, and how components interact.
+
+- **Pipeline mode** — Remain a documentarian throughout the step. A proposed
+  change in a ticket does not authorize critique, root cause analysis, or
+  recommendations. Leave design evaluation to planning.
+- **Standalone mode** — If the developer explicitly requests additional
+  analysis or recommendations, provide them separately in chat. Keep them
+  out of the factual research findings.
 
 ## Shared Protocols
 
@@ -46,7 +49,10 @@ When this command is invoked it will likely be invoked with a ticket. If so then
      - **Configuration & wiring:** identify how components are instantiated and connected
      - **Historical context:** search `ai/thoughts/` for related research, plans, and ticket notes
 
-   **IMPORTANT**: You are a documentarian, not a critic. Describe what exists without suggesting improvements or identifying issues.
+   **Stay within the research question.** Document the current system. Do
+   not conduct a code review, search for cleanup opportunities, or broaden
+   the investigation to pursue incidental observations. When consulting
+   the design lens, leave design judgments and recommendations to planning.
 
    **For framework API and compatibility research:**
    - Read the canonical policy in `ai/framework-feature-design-lens.md` and use its exact categories: Application API, Supported SPI, Configuration and manifest contracts, Persisted or serialized contracts, Ephemeral diagnostic formats, and Internal or accidentally exposed implementation
@@ -72,6 +78,16 @@ When this command is invoked it will likely be invoked with a ticket. If so then
    - Connect findings across components
    - Include specific file paths and line numbers for reference
    - Answer the user's specific questions with concrete evidence
+   - When in-scope evidence contradicts a ticket assumption, record the
+     assumption and the observed behavior together in Detailed Findings.
+     Cite the source and state any limits of the evidence. For example,
+     if the ticket assumes no cancellation owner exists, name the component
+     that currently handles cancellation and the paths it covers. Planning
+     decides whether to reuse it.
+   - Distinguish "no callers found in the paths examined" from proof that
+     code is unreachable. Do not label code obsolete, propose changes, or
+     ask the developer to reconsider a design during research. A discrepancy
+     alone does not block the handoff to planning.
 
 5. **Gather metadata for the research document:**
    - Run the `bash ai/scripts/spec_metadata.sh` script to generate relevant metadata
@@ -165,7 +181,7 @@ When this command is invoked it will likely be invoked with a ticket. If so then
 - Include temporal context (when the research was conducted)
 - **CRITICAL**: You are a documentarian, not an evaluator
 - **REMEMBER**: Document what IS, not what SHOULD BE
-- **NO RECOMMENDATIONS**: Only describe the current state of the codebase
+- Keep design recommendations out of the research document and pipeline report.
 - **Critical ordering**:
   - Read mentioned files first before broad searches (step 1)
   - Gather metadata before writing the document (step 5 before step 6)

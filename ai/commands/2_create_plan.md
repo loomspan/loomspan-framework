@@ -38,7 +38,7 @@ When this command is invoked:
    - Related implementation plans
    - Any JSON/data files mentioned
    - Read these yourself in the main context before starting broader research steps
-   - For Loomspan framework work, read `ai/framework-feature-design-lens.md` completely before forming compatibility conclusions
+   - For Loomspan framework work, read `ai/framework-feature-design-lens.md` completely before evaluating design options or forming compatibility conclusions
 
 2. **Read the ticket's optional `Pipeline notes`**:
    - Treat a note as advance context for the specific intentional exception it describes
@@ -86,11 +86,12 @@ After getting initial clarifications:
    - Always request/record concrete `file:line` references for findings
 
 4. **Choose the design**:
-   - Preserve deliberate implementation decisions and constraints from the ticket; choose among only the implementation details the ticket leaves open
+   - Own the framework design assessment. Check the ticket's assumptions against the research findings and current source. Apply the relevant lens principles to the developer problem, existing owners, proposed behavior and lasting costs. Consider whether a narrower approach or no framework change would meet the goal.
+   - Preserve deliberate decisions and constraints unless the developer revises them. When new evidence materially undermines a requirement, follow [Design lens judgment](shared/automation-protocol.md#design-lens-judgment) before planning around it, even if the original approach remains feasible.
    - Weigh the realistic design options against the codebase evidence and the design lens; for framework options, compare the protected consumers, intended breaks, atomic repository updates, public-surface delta, and shim/no-shim decision
    - A public modifier, interface, constructor, Spring bean, `@ConditionalOnMissingBean`, existing test, or previous implementation does not by itself establish a supported contract. Use the canonical policy in the design lens rather than inferring protection from technical exposure
    - Standalone: present the current state, design options with pros/cons, and open questions to the developer and get alignment before proceeding
-   - Pipeline: choose the option best supported by evidence, write the material choice and rationale into the implementation plan, and echo it in `DECISIONS`; escalate only genuine coin-flips or decisions that materially change the ticket's outcome or scope
+   - Pipeline: resolve open implementation choices using the best available evidence. Record material choices and rationale in the plan and echo them in `DECISIONS`. Escalate unresolved material decisions under the shared protocol.
 
 5. **Assess skill-authoring documentation impact**:
    - Determine whether the proposed work has skill-authoring impact per `ai/commands/shared/loomspan-docs-protocol.md`, then follow that protocol for the knowledge-base inventory and drift classification

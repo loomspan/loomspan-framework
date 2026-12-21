@@ -30,10 +30,34 @@ access to this conversation. Make the ticket independently understandable:
 - Do not use phrases such as "as discussed," "the approach above," or other
   references to chat context. Put the actual information in the ticket.
 
-Do not reopen decisions already settled in the conversation or require the
-developer to repeat them. Repository evidence may refine nonbinding
-implementation suggestions, but it must not silently override agreed product
-intent.
+Respect settled decisions without asking the developer to repeat them.
+Repository evidence may refine nonbinding implementation suggestions, but it
+must never silently override agreed product intent.
+
+### Design Lens Check
+
+Before writing, read `ai/framework-feature-design-lens.md` and apply the
+relevant principles to the outcome and any proposed requirements. Use the
+conversation and evidence already available. Leave source investigation and
+open implementation choices to the pipeline, regardless of execution profile.
+
+Speak up only when a concrete concern could materially change whether to
+proceed, what to require, or which boundaries to preserve. Skip minor
+preferences and speculation. Agreement on a solution alone does not establish
+that the developer considered its costs. Revisit a knowingly accepted tradeoff
+only if new evidence materially changes it.
+
+When pushback is warranted, pause before writing. In chat, lead with
+**I recommend reconsidering…**, name the relevant principle, explain the practical
+consequence, and recommend an alternative, including making no framework
+change when appropriate. Ask one focused question and wait for the decision.
+Resolve conflicts with binding repository requirements before proceeding.
+
+Carry the resulting decision and any rationale the pipeline needs into the
+ordinary ticket text. Keep the lens check silent when no pushback is warranted.
+Never add a lens report, score, or approval step.
+
+### Outstanding Questions
 
 Before writing, identify any unresolved question that could materially change:
 
