@@ -16,12 +16,39 @@ Run ai/commands/review_ticket.md on <plan path>
 The review itself is read-only. Return the assessment in chat. Do not start
 implementation, launch the pipeline, select a profile or issue a verdict.
 
+## Compare reruns with the recorded agreement
+
+Score the current proposal on its own merits. Then compare each assessment
+with the owning ticket's `Accepted Architectural Complexity` section, even
+in a fresh context. When an earlier review is available, also distinguish
+what changed since that review from what still needs recording. Never infer
+a previous score from a rerun request.
+
+- In **Summary**, identify material changes in either direction. Show old
+  and new cost ratings when known and explain which responsibility changed.
+  If the ticket already reflects the new assessment, say so and skip the
+  update question.
+- If the proposed rating, responsibilities, boundaries or V1 limitations
+  differ from the recorded agreement, state the specific proposed changes
+  and ask whether to update the affected tickets. Include changes in
+  ownership even when the rating stays the same. If a known rerun has no
+  recorded agreement, offer to record the current one.
+- Ask once for the series, naming only affected tickets. For a plan review,
+  compare commitments at the same scope. Never replace a ticket-wide rating
+  with a score for one plan decision. Omission percentages remain advisory.
+  A percentage change alone requires no ticket update.
+
+For example, “PR 40.14 fell from Moderate to Low because validation and
+provider schemas now share one expansion. Should I update PR 40.14's
+recorded cost and add that ownership boundary?”
+
 ## Record acceptance only on request
 
-After discussion, the developer can say “Record the architectural agreement
-we discussed in these tickets.” This separate editing action requires an
-explicit request to save the decision. A review, a profile selection or a
-pipeline invocation alone never records acceptance.
+An explicit yes to the proposed update authorizes that separate editing
+action. The developer can also request recording after discussion. Change
+only the approved fields in the named tickets. If the developer declines
+or does not answer, leave the tickets unchanged. A review, a profile
+selection or a pipeline invocation alone never records acceptance.
 
 Add or update one optional section in each selected ticket. Record only
 what the developer accepted, including any qualifications. A high case for
@@ -121,7 +148,8 @@ Complete the full analysis. Return only these two sections in chat.
    percentages. Use Unknown when evidence is missing. Keep each reason brief
    and include any applicable V1 limitation in the row.
 
-Stop after the table. Leave detailed findings for discussion.
+When an update question is warranted, end **Summary** with it. Stop after
+the table. Leave detailed findings for discussion.
 
 ## Detailed findings only on request
 
