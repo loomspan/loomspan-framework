@@ -18,8 +18,10 @@ import com.google.genai.errors.ApiException;
 import com.anthropic.errors.AnthropicServiceException;
 import com.openai.errors.OpenAIServiceException;
 import io.micrometer.observation.ObservationRegistry;
+import com.google.genai.types.ClientOptions;
 import com.google.genai.types.HttpOptions;
 import com.google.genai.types.HttpRetryOptions;
+import okhttp3.OkHttpClient;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.google.genai.GoogleGenAiChatModel;
@@ -150,7 +152,17 @@ public final class SpringAiProviderIntegration
 
     private GoogleGenAiChatModel gemini(String connectionName, LoomspanProperties.ConnectionProperties properties)
     {
-        Client.Builder builder = Client.builder().httpOptions(oneAttemptGoogleHttpOptions(properties.getRequestTimeout()));
+        Duration timeout = properties.getRequestTimeout();
+        Client.Builder builder = Client.builder().httpOptions(oneAttemptGoogleHttpOptions(timeout));
+        if (timeout != null)
+        {
+            // GenAI applies HttpOptions.timeout per operation. Bound the entire response as well,
+            // preserving the SDK's zero defaults for the underlying transport phases.
+            var transport = new OkHttpClient.Builder()
+                    .connectTimeout(Duration.ZERO).readTimeout(Duration.ZERO).writeTimeout(Duration.ZERO)
+                    .callTimeout(timeout).build();
+            builder.clientOptions(ClientOptions.builder().customHttpClient(transport).build());
+        }
         LoomspanProperties.GeminiOptions options = properties.getGemini();
         if (StringUtils.hasText(properties.getApiKey())) builder.apiKey(properties.getApiKey());
         else

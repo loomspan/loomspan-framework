@@ -5,13 +5,28 @@
 Use the Windows checkout at `C:\opendev\code\loomspan-framework`.
 Read the repository guidance and this file. The session resource implementation
 is in place. **V1 design is complete. Descriptor support remains a proposed
-Framework enhancement.** All four design decisions are settled. Use the
-agreements and verification targets below for implementation planning.
+Framework enhancement.** The four original design decisions, five review
+refinements and authoring documentation requirements are settled. There are
+no open V1 decisions.
 
-Preserve the agreements below. Fill in routine implementation details from the
-code and tests. Revisit an agreement only if concrete evidence warrants it.
-Explain the conflict and tradeoffs and get agreement first. Framework is in
-development with no deployments to migrate. Make breaking changes when they
+### Reviewing V1 in a fresh context
+
+Review the agreed workflow for contradictions, missing behavior that would
+block a stated use case, and material implementation risks. Check claims
+against the current code and tests. Distinguish the existing resource
+implementation from the proposed descriptor support. A code path that needs
+to change to support descriptors is expected.
+
+Treat the V1 scope, syntax, precedence, forwarding rules and model behavior
+below as settled. Design preferences and possible future conveniences are
+outside this review. Provider schema compatibility and the application of
+existing attachment checks are verification tasks. If concrete evidence
+conflicts with an agreement, cite the evidence, show the affected workflow
+and explain the tradeoffs. Discuss one such conflict at a time and obtain
+agreement before changing the design. A review with no findings is valid.
+
+For implementation planning, fill in routine details from code and tests.
+Framework is in development with no deployments to migrate. Make breaking changes when they
 simplify the design, update affected callers and tests directly, omit shims and
 migrations, and document the resulting behavior without historical comparisons.
 
@@ -58,7 +73,17 @@ Combine an explicit **`$resource` property on the producing side** with
   internally for validation. Use the same rule for authored and generated Java
   input schemas, including nested properties, array items and typed map values.
   Each selected value is one resource. Preserve requiredness and allow a null
-  value only when the leaf explicitly permits null.
+  value only when the leaf explicitly permits null. The shorthand deliberately
+  keeps authors from having to spell out a union or repeat the descriptor
+  schema. A false marker behaves as omission.
+- For both resource and attachment markers, apply the same string constraints
+  (`enum`, `minLength`, `maxLength`, `format`) to the bare reference and
+  the descriptor's `$resource` string in validation and provider schemas.
+  An outer scalar enum would reject every descriptor. Applying it only to
+  the bare string would let a descriptor bypass it. For example, with
+  `enum: ["ref://accepted"]`, reject both `"ref://other"` and
+  `{"$resource":"ref://other"}`. A nullable leaf still requires a non-null
+  reference inside any supplied descriptor.
 - A descriptor is a closed object. Require `$resource` alone and accept only
   a complete reference string there. Reject missing, null, malformed or nested
   references and unknown properties at resource consumption. The optional
@@ -91,6 +116,12 @@ Combine an explicit **`$resource` property on the producing side** with
 - Fail resolution on invalid descriptor metadata and identify the offending
   property in the diagnostic. Do not inspect bytes to establish metadata.
 
+For example, renaming `original.pdf` to `invoice.txt` retains an existing
+`application/pdf` unless the descriptor explicitly overrides the type.
+Giving unnamed octet-stream bytes the name `invoice.pdf` allows filename
+inference. Explicitly specifying octet-stream in that descriptor suppresses
+inference.
+
 ### Forwarding and transforms
 
 1. Forward the full descriptor to preserve metadata. JSLT can rename or
@@ -106,6 +137,49 @@ Combine an explicit **`$resource` property on the producing side** with
 
 V1 adds no automatic metadata propagation, cross-skill metadata tracking,
 custom serialization or Java convenience API.
+
+For example, input JSLT can use `{"content": .document}` to preserve the
+descriptor for a PostgreSQL binary parameter. Selecting
+`{"content": .document."$resource"}` instead forwards just the reference.
+Verify descriptor shape, metadata and session availability before either
+transform. Do not reapply the original schema to the resulting JSON.
+
+For a Java skill consuming a descriptor, bind `SkillResource` to the handle
+with effective metadata and Spring `Resource` to a view exposing the effective
+filename. Bind `InputStream` and `byte[]` to the original content through
+existing conversion and cleanup rules. Ordinary JSON inputs remain JSON.
+To forward effective metadata to another skill after resolution, a Java author
+can return an ordinary map with `$resource` from `reference()`, `filename` from
+`getFilename()` and `contentType` from `contentType()`. Returning the handle
+alone loses descriptor overrides even if that handle came from a descriptor.
+
+### Java resolution and handle identity
+
+Resolve each Java skill resource input once in `JavaResourceInputBinder`,
+including nested leaves. Keep schema validation. Pass the original arguments
+from `ExecutionCoordinator` to the Java invoker without first calling
+`resolveArguments`. The binder already knows the target type and shares
+`isRuntimeLeaf` with schema generation. Resolving again would repeat the
+registry lookup and authority checks and create another handle. Executor
+preparation and model materialization retain their separate paths.
+
+Accept the change in failure timing. Binding may open a stream for an earlier
+argument before a later reference fails resolution. Close all streams opened
+by the binder on failure and on normal return. A binding failure must prevent
+the Java method from running.
+
+Explicit calls to `SkillResources.resolve(Object)` retain these semantics.
+
+| Argument | Metadata on the returned handle |
+| --- | --- |
+| Descriptor | Effective metadata under the precedence rules above |
+| Live handle resolved from that descriptor | The handle's effective metadata |
+| That handle's `reference()` string | Original registered metadata |
+
+Keep the session, ownership and lifetime checks in
+`SessionLocalVirtualFileSystem.resolveHandle`. After verifying shared content
+identity, derive the new view from the supplied handle. Rebuilding the view
+from the registration would lose its overrides.
 
 ### Model and attachment handling
 
@@ -126,6 +200,31 @@ The receiving skill determines whether the model gets file contents.
   Preserve the descriptor's `$resource` property.
 - V1 adds no attachment configuration, content detection, media conversion or
   descriptor-specific model instructions.
+
+**Model argument guidance.** `StepPromptBuilder` includes both the effective
+provider schema and guidance from `SkillInputPromptRenderer`. Keep compact
+examples and verbose type rules consistent with both accepted representations
+for both markers, including nested properties, array items and typed map
+values. Describe enum restrictions on the reference string. A string-only
+instruction could cause the model to drop metadata when forwarding the invoice.
+The expanded schema supplies the descriptor structure.
+
+**Generated Java descriptions.** Ordinary tool calls also expose descriptions
+from `LoomspanMethodInputSchemaGenerator`. For `SkillResource`, Spring
+`Resource`, `InputStream` and `byte[]`, make the generated defaults acknowledge
+both a `ref://` reference and a resource descriptor. Use the defaults for
+absent or blank descriptions. Preserve nonblank authored `@SkillParam`
+descriptions exactly, including whitespace.
+
+**Attachment filenames.** For bare references and descriptors alike,
+`SpringAiModelInteraction` must pass the effective filename explicitly via
+`Media.builder().name(...)` when available. Leave the name unset for unnamed
+resources to retain Spring AI's fallback. The MIME type and resource overload
+of `user.media` generates a name even when the resource exposes a filename.
+The textual attachment descriptor can therefore say `invoice.pdf` while the
+OpenAI Responses file part says `media-pdf-<uuid>.pdf`. Provider filename
+rules still apply. Spring AI 2.1.0-RC2 and 2.1.1 both exhibit this behavior.
+Keep the dependency upgrade separate from descriptor implementation.
 
 ## Authoring documentation acceptance criteria
 
@@ -274,6 +373,22 @@ generic maps, repeated forwarding and model media selection.
 Verify that planning and child forwarding preserve the descriptor without
 opening a reader, provider schemas accept both forms, and explicit attachments
 use effective metadata while enforcing existing media restrictions.
+
+- Extend `SkillInputValidatorTest` and `AttachmentMaterializationContractTest`
+  with matching accepted and rejected reference constraints in both forms.
+  Include mixed arrays and typed maps with a live resource and JSON values.
+- In `StepPromptBuilderTest` and `SkillInputPromptRendererTest`, compare both
+  guidance modes with the effective schema for both markers. Check default
+  and authored descriptions in `JavaInputDeclarationTest` and the ordinary
+  tool schema in `CapabilityExecutionRouterTest`.
+- Verify one resolution per Java resource input, including nested inputs.
+  Exercise a later unavailable reference after an earlier stream opens.
+  Check cleanup, method non-invocation and rejection of foreign, expired
+  and counterfeit handles. Compare all three explicit resolution cases above.
+- Inspect the serialized OpenAI Responses file part for `invoice.pdf` from
+  both a named resource and an unnamed resource with a descriptor filename.
+  Check the actual filename, MIME type and bytes independently of the textual
+  descriptor. Verify the unnamed fallback separately.
 
 Start with `InputReferenceTraversalTest`, `InvocationSkillResourcesTest`,
 `ExecutorInputTransformIntegrationTest`, `ExecutorOutputTransformIntegrationTest`,

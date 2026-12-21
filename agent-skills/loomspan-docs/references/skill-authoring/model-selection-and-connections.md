@@ -135,10 +135,10 @@ low 1024/4096, medium 4096/8192, high 8192/16384 (thinking budget/max tokens).
 This exact-model mapping does not infer support for other model IDs or establish
 hosted availability. Unsupported levels fail locally.
 
-Known Anthropic adapter limitation in the pinned Spring AI `2.1.0-RC2`:
-ordinary tool schemas lose root entries such as `additionalProperties`, although
-nested constraints and typed-map schemas survive. Full tool-schema fidelity is
-unresolved. Native raw output configuration can preserve format schemas and
+In the Spring AI `2.1.1` loopback test, the Anthropic adapter preserves the
+root description, `additionalProperties`, nested constraints, and typed-map
+schemas. It omits the `$schema` dialect declaration from the request and leaves
+the authored schema unchanged. Native raw output configuration can preserve format schemas and
 existing effort when copied; ordinary output attachment and bounded correction have
 loopback integration coverage. Those checks do not certify every mission/planner
 path or hosted schema enforcement.

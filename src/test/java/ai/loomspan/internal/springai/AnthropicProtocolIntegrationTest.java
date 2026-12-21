@@ -16,6 +16,7 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.tool.function.FunctionToolCallback;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Map;
@@ -142,7 +143,7 @@ class AnthropicProtocolIntegrationTest
     }
 
     @Test
-    void toolNestedConstraintsAndCanonicalSchemaRemainUnchanged() throws Exception
+    void toolSchemaRetainsRootKeywordsAndNestedConstraints() throws Exception
     {
         try (var server = new MockWebServer())
         {
@@ -153,14 +154,15 @@ class AnthropicProtocolIntegrationTest
             client.prompt("tool fixture").toolCallbacks(callback).call().content();
             JsonNode body = request(server);
             JsonNode actual = body.at("/tools/0/input_schema");
-            JsonNode expected = JSON.readTree(TOOL_SCHEMA);
-            assertThat(actual.path("properties")).isEqualTo(expected.path("properties"));
+            // Spring AI omits the dialect declaration from the Anthropic wire schema.
+            var expected = (ObjectNode) JSON.readTree(TOOL_SCHEMA);
+            expected.remove("$schema");
+            assertThat(actual).isEqualTo(expected);
             assertThat(actual.at("/properties/reserved").isBoolean()).isTrue();
             assertThat(actual.at("/properties/reserved").booleanValue()).isFalse();
             assertThat(body.at("/tools/0/strict").asBoolean(false)).isFalse();
             assertThat(callback.getToolDefinition().inputSchema()).isEqualTo(TOOL_SCHEMA);
             assertThat(server.getRequestCount()).isEqualTo(1);
-            assertThat(actual.path("required")).isEqualTo(expected.path("required"));
         }
     }
 

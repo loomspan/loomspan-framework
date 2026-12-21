@@ -476,7 +476,7 @@ Its [runnable recipe](../loomspan-extensions/extensions/decisions/examples/suppo
 includes local installation and deterministic verification without real credentials.
 
 - **Embedded Java:** add the Spring Boot starter and invoke skills in your
-  application. This revision targets Java 21+, Spring Boot 4.2.0-RC2, and Spring AI 2.1.0-RC2;
+  application. This revision targets Java 21+, Spring Boot 4.2.1, and Spring AI 2.1.1;
   building with Maven requires 3.9+. Install the pinned JSLT artifact into the local
   Maven repository before building this checkout or a consuming project.
   [Build the JSLT dependency](docs/building-jslt.md)
