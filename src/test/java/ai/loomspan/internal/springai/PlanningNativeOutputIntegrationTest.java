@@ -65,7 +65,8 @@ class PlanningNativeOutputIntegrationTest {
             var planner = new ai.loomspan.internal.runtime.planning.DefaultPlanningService(state);
             var captures = new java.util.ArrayList<ModelInteractionRequest>();
             var interaction = new SpringAiModelInteraction(client, ModelInteractionMode.STEP_EXECUTION);
-            server.enqueue(text(runtime.driver(), "{\"name\":\"wrong final schema\"}"));
+            server.enqueue(OrdinaryFinalOutputRepairIntegrationTest.richText(runtime.driver(),
+                    "{\"name\":\"wrong final schema\"}", 17));
             server.enqueue(text(runtime.driver(), "{\"capabilityName\":\"default:planner\",\"createdAt\":\"2026-01-01T00:00:00Z\",\"status\":\"VALID\",\"tasks\":[]}"));
             TestExecutionBindings.callWithSession(session, () -> planner.initializePlan(session, "plan", Map.of("attachmentDescriptor", "descriptor-only"),
                     definition, request -> { captures.add(request); return interaction.call(request); }, List.of()).orElseThrow());
@@ -81,14 +82,24 @@ class PlanningNativeOutputIntegrationTest {
             var expected = schema.tree();
             if (runtime.driver() == AiDriver.ANTHROPIC) removePlanningAssertions(expected);
             var expectedContract = compile(expected.toString());
-            for (int i = 0; i < 2; i++) assertNative(request(server), runtime.driver(), identity, 4096, expectedContract);
+            var initial = request(server);
+            var correction = request(server);
+            assertNative(initial, runtime.driver(), identity, 4096, expectedContract);
+            assertNative(correction, runtime.driver(), identity, 4096, expectedContract);
+            String feedback = "Previous plan was too weak";
+            assertThat(initial.toString()).doesNotContain(feedback);
+            assertThat(correction.toString()).contains(feedback, "descriptor-only")
+                    .doesNotContain("candidate-signature-17", "candidate reasoning", "wrong final schema");
             assertThat(server.getRequestCount()).isEqualTo(2);
             assertNoFormat(defaults);
             // The same model/defaults can subsequently make an unrelated unstructured call.
             server.enqueue(text(runtime.driver(), "plain independent call"));
             var plain = client(runtime, defaults, null, 0, mock(ExecutionStateService.class));
             assertThat(call(plain, runtime, identity, null).content()).isEqualTo("plain independent call");
-            assertThat(nativeSchema(request(server), runtime.driver()).isMissingNode()).isTrue();
+            var independent = request(server);
+            assertThat(nativeSchema(independent, runtime.driver()).isMissingNode()).isTrue();
+            assertThat(independent.toString()).doesNotContain(feedback, "descriptor-only",
+                    "candidate-signature-17", "wrong final schema");
         });
     }
 

@@ -1,6 +1,7 @@
 package ai.loomspan.integration;
 
 import ai.loomspan.testkit.FixtureExecutor;
+import ai.loomspan.testkit.ResponsesFixtures;
 import ai.loomspan.api.SkillExecutionView;
 import ai.loomspan.api.SkillMethod;
 import ai.loomspan.api.SkillTemplate;
@@ -57,6 +58,11 @@ class PlannerEvidenceFlowIntegrationTest {
         assertThat(assigned).contains("FACT_A_EARLY", "FACT_B_EARLY", "FACT_C_EARLY");
         assertThat(child).contains("FACT_A_EARLY", "FACT_B_EARLY", "FACT_C_EARLY");
         assertThat(capture.requestWithToolResult()).contains("FACT_N_TAIL");
+        assertThat(capture.requestWithToolResult()).contains("NESTED_TOOL_STATE", "nested-call");
+        assertThat(capture.requests).filteredOn(body -> body.contains("NESTED_TOOL_STATE")
+                || body.contains("nested-call")).containsExactly(capture.requestWithToolResult());
+        assertThat(child).contains("CHILD_INPUT_MARKER").doesNotContain("local-case");
+        assertThat(terminal).doesNotContain("ASSESS_ONLY_RECEIVED_INPUT", "NESTED_COPY_SOURCE");
         assertThat(capture.nestedCompletion).contains("FACT_N_TAIL");
         assertThat(capture.observed.get()).isNotNull();
         assertThat(JSON.writeValueAsString(capture.observed.get().events()))
@@ -187,6 +193,7 @@ class PlannerEvidenceFlowIntegrationTest {
                   properties:
                     upstream: {type: string}
                     upstreamReference: {type: object, additionalProperties: true}
+                    marker: {type: string}
                   required: [upstream]
                 """);
         Files.writeString(skills.resolve("nested.yaml"), """
@@ -261,7 +268,7 @@ class PlannerEvidenceFlowIntegrationTest {
                             assertThat(idMatcher.find()).isTrue();
                             String id = idMatcher.group(1);
                             content = Map.of("stepAction", "CALL_TOOL", "taskId", id, "toolName", tool,
-                                    "toolArguments", tool.equals("default:assess") ? Map.of("upstream", facts(text),
+                                    "toolArguments", tool.equals("default:assess") ? Map.of("upstream", facts(text), "marker", "CHILD_INPUT_MARKER",
                                             "upstreamReference", Map.of("$ref", "sourceA.result")) : id.startsWith("B") ? Map.of("source", id) : Map.of());
                         } else if (text.contains("All required plan tasks are already COMPLETE")) {
                             if (expanded && text.contains("NESTED_PLANNER_PUBLIC_RETURN")) {
@@ -276,12 +283,16 @@ class PlannerEvidenceFlowIntegrationTest {
                             JsonNode toolResult = null;
                             for (JsonNode message : ai.loomspan.testkit.ResponsesFixtures.transcript(wire))
                                 if (message.path("role").asText().equals("tool")) toolResult = message.path("content");
-                            if (toolResult == null) return ai.loomspan.testkit.ResponsesFixtures.response("local", "deterministic",
-                                    List.of(ai.loomspan.testkit.ResponsesFixtures.functionCall("default--nested-source", "nested-call", "{}")));
+                            if (toolResult == null) return ResponsesFixtures.response("local", "deterministic",
+                                    List.of(reasoning("NESTED_TOOL_STATE"),
+                                            ResponsesFixtures.functionCall("default--nested-source", "nested-call", "{}")));
                             capture.nestedCompletion = toolResult.asText();
                             return ai.loomspan.testkit.ResponsesFixtures.text(capture.nestedCompletion);
                         } else throw new AssertionError("Unexpected request: " + body);
-                        return ai.loomspan.testkit.ResponsesFixtures.text(JSON.writeValueAsString(content));
+                        String state = text.contains("Create an ordered flight plan") ? "PLAN_STATE"
+                                : text.contains("ASSESS_ONLY_RECEIVED_INPUT") ? "ASSESS_STATE" : "STEP_STATE";
+                        return ResponsesFixtures.response("local", "deterministic", List.of(
+                                reasoning(state), ResponsesFixtures.textItem(JSON.writeValueAsString(content))));
                     } catch (Throwable failure) {
                         capture.failure.compareAndSet(null, failure);
                         return new MockResponse().setResponseCode(500).setBody("Unexpected test request");
@@ -354,7 +365,15 @@ class PlannerEvidenceFlowIntegrationTest {
         // The reflected zero-input Java source is assigned directly; all evidence-bearing model requests remain.
         assertThat(capture.requests).hasSize(expanded ? 14 : 9);
         assertThat(capture.requests).noneMatch(request -> request.contains("Exact capability/tool: default:source-a"));
+        // Completed interactions supply evidence through their results, never through provider history.
+        assertThat(capture.requests).allSatisfy(body ->
+                assertThat(body).doesNotContain("PLAN_STATE", "STEP_STATE", "ASSESS_STATE"));
         return capture;
+    }
+
+    private static Map<String, Object> reasoning(String marker) {
+        return Map.of("id", "rs_" + marker, "type", "reasoning", "encrypted_content", marker,
+                "summary", List.of(Map.of("type", "summary_text", "text", "summary_" + marker)));
     }
 
     private static void await(java.util.concurrent.CountDownLatch latch) {

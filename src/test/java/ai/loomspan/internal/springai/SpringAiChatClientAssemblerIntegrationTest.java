@@ -73,6 +73,36 @@ class SpringAiChatClientAssemblerIntegrationTest
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void rateLimitedContinuationRetriesOnlyTheCurrentRequest(boolean exhaust) throws Exception
+    {
+        try (var server = new MockWebServer()) {
+            server.enqueue(toolCall("call-1", "first"));
+            for (int i = 0; i < (exhaust ? 2 : 1); i++) {
+                server.enqueue(new MockResponse().setResponseCode(429).setHeader("Content-Type", "application/json")
+                        .setBody("""
+                                {"error":{"message":"continuation rate limited","type":"rate_limit_error"}}
+                                """));
+            }
+            server.enqueue(text("OK: done"));
+            var harness = harness(server, true, AiDriver.OPENAI, new LoomspanProperties().getSession().getQuotas(), true);
+            if (exhaust) {
+                assertThatThrownBy(() -> harness.call(ModelInteractionMode.STANDARD))
+                        .hasStackTraceContaining("continuation rate limited");
+            } else {
+                assertThat(harness.call(ModelInteractionMode.STANDARD)).isEqualTo("OK: done");
+            }
+            assertThat(harness.toolExecutions).hasValue(1);
+            assertThat(harness.session.getSessionUsage().orElseThrow().providerAttempts()).isEqualTo(3);
+            assertThat(server.getRequestCount()).isEqualTo(3);
+            server.takeRequest();
+            var continuation = JSON.readTree(server.takeRequest().getBody().readUtf8());
+            assertThat(continuation.path("input").toString()).contains("call-1", "looked-up-first");
+            assertThat(JSON.readTree(server.takeRequest().getBody().readUtf8())).isEqualTo(continuation);
+        }
+    }
+
     @Test
     void productionAssemblerRejectsRepairToolCallsAfterRecordingThePhysicalResponse() throws Exception
     {
@@ -451,12 +481,20 @@ class SpringAiChatClientAssemblerIntegrationTest
     private static Harness harness(MockWebServer server, boolean includeTool, AiDriver driver,
             LoomspanProperties.Session.Quotas quotas)
     {
+        return harness(server, includeTool, driver, quotas, false);
+    }
+
+    private static Harness harness(MockWebServer server, boolean includeTool, AiDriver driver,
+            LoomspanProperties.Session.Quotas quotas, boolean retry)
+    {
         LoomspanProperties.ConnectionProperties properties = new LoomspanProperties.ConnectionProperties();
         properties.setDriver(driver);
         properties.setApiKey("assembler-key");
         if (driver != AiDriver.GEMINI)
             properties.setBaseUrl(server.url(driver == AiDriver.OPENAI ? "/v1" : "/").toString());
-        properties.getProviderRetry().setEnabled(false);
+        properties.getProviderRetry().setEnabled(retry);
+        properties.getProviderRetry().setMaxAttempts(2);
+        properties.getProviderRetry().setInitialBackoff(java.time.Duration.ZERO);
         ProviderConnectionRuntime runtime = new SpringAiProviderIntegration().create("openai", properties);
         DefaultSessionUsageService usage = new DefaultSessionUsageService(quotas, new NoOpUsageMetricsRecorder());
         DefaultExecutionStateService state = new DefaultExecutionStateService(Clock.systemUTC(), usage);

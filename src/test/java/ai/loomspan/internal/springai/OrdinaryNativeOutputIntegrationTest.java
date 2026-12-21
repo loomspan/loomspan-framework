@@ -147,6 +147,34 @@ class OrdinaryNativeOutputIntegrationTest
     }
 
     @ParameterizedTest @ValueSource(strings = {"gpt-6.1-terra", "claude-sonnet-5-5", "gemini-3.8-flash"})
+    void transientContinuationRetryKeepsProviderStateAndCompletedResult(String identity) throws Exception
+    {
+        local(identity, (server, runtime) -> {
+            var effects = new AtomicInteger();
+            var schema = contract(runtime.driver(), "name");
+            var options = options(runtime, identity, 4096, OrdinaryFinalOutputRepairIntegrationTest.callback(effects));
+            var client = client(runtime, options, schema, 0, mock(ExecutionStateService.class));
+            server.enqueue(OrdinaryFinalOutputRepairIntegrationTest.tool(runtime.driver(), "one", true));
+            server.enqueue(error(runtime.driver(), 503, "temporary continuation failure"));
+            server.enqueue(text(runtime.driver(), "{\"name\":\"okay\"}"));
+            assertThat(call(client, runtime, identity, schema).content()).isEqualTo("{\"name\":\"okay\"}");
+            assertThat(effects).hasValue(1);
+            assertThat(server.getRequestCount()).isEqualTo(3);
+            request(server);
+            var continuation = request(server);
+            OrdinaryFinalOutputRepairIntegrationTest.assertExchange(continuation, runtime.driver(), "one", 1);
+            String marker = switch (runtime.driver()) {
+                case OPENAI -> "opaque-one";
+                case ANTHROPIC -> "signed-one";
+                case GEMINI -> "c2lnbmVkLW9uZQ==";
+                default -> throw new AssertionError(runtime.driver());
+            };
+            assertThat(continuation.toString()).contains(marker);
+            assertThat(request(server)).isEqualTo(continuation);
+        });
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"gpt-6.1-terra", "claude-sonnet-5-5", "gemini-3.8-flash"})
     void schemaRejectionAfterSuccessfulToolPreservesEarlierEffectAndNeverRepeatsIt(String identity) throws Exception
     {
         local(identity, (server, runtime) -> {

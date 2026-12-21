@@ -14,6 +14,7 @@ import ai.loomspan.internal.runtime.usage.*;
 import ai.loomspan.internal.schema.CanonicalSchema;
 import ai.loomspan.testkit.ResponsesFixtures;
 import okhttp3.mockwebserver.MockResponse;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.ai.chat.client.ChatClient;
@@ -90,6 +91,39 @@ class OrdinaryFinalOutputRepairIntegrationTest {
             assertRepair(request(server), runtime.driver(), bad(mode));
             assertThat(effects).hasValue(1);
             assertThat(server.getRequestCount()).isEqualTo(3);
+        });
+    }
+
+    @Test
+    void anthropicReplaysOrderedThinkingAndBothToolCallsOnImmediateContinuation() throws Exception {
+        String identity = "claude-sonnet-5-5";
+        local(identity, (server, runtime) -> {
+            var effects = new AtomicInteger();
+            var schema = schema(runtime.driver());
+            var client = repairClient(runtime, identity, schema, "schema", callback(effects), 1);
+            var blocks = List.of(
+                    Map.of("type", "thinking", "thinking", "reason", "signature", "signed"),
+                    Map.of("type", "redacted_thinking", "data", "b3BhcXVl"),
+                    Map.of("type", "text", "text", "Checking both values"),
+                    Map.of("type", "tool_use", "id", "one", "name", "test--lookup", "input", Map.of("value", "x")),
+                    Map.of("type", "tool_use", "id", "two", "name", "test--lookup", "input", Map.of("value", "y")));
+            server.enqueue(response(Map.of("id", "fixture", "type", "message", "role", "assistant",
+                    "model", "fixture", "content", blocks, "stop_reason", "tool_use",
+                    "usage", Map.of("input_tokens", 1, "output_tokens", 1))));
+            server.enqueue(text(runtime.driver(), GOOD));
+            assertThat(invoke(client, runtime, identity, schema, input(false)).content()).isEqualTo(GOOD);
+            request(server);
+            var continuation = request(server);
+            assertExchange(continuation, runtime.driver(), "one", 2);
+            assertExchange(continuation, runtime.driver(), "two", 2);
+            var messages = continuation.path("messages");
+            var assistant = messages.path(messages.size() - 2);
+            assertThat(assistant.path("role").asText()).isEqualTo("assistant");
+            assertThat(assistant.path("content")).isEqualTo(JSON.valueToTree(blocks));
+            var results = messages.path(messages.size() - 1).path("content");
+            assertThat(results.path(0).path("tool_use_id").asText()).isEqualTo("one");
+            assertThat(results.path(1).path("tool_use_id").asText()).isEqualTo("two");
+            assertThat(effects).hasValue(2);
         });
     }
 
