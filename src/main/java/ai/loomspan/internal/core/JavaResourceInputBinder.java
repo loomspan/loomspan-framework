@@ -112,7 +112,7 @@ final class JavaResourceInputBinder {
     }
     private Object bindLeaf(Object value, Class<?> target, String path) {
         try {
-            if (value instanceof SkillResource || value instanceof String text && text.startsWith("ref://")) {
+            if (value instanceof java.util.Map<?, ?> || value instanceof SkillResource || value instanceof String text && text.startsWith("ref://")) {
                 var session = ExecutionBindingScope.requireCurrent().session();
                 value = beans.getBean(RefResolver.class).resources(session).resolve(value);
             }

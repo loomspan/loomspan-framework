@@ -210,15 +210,15 @@ for examples, repeatable host alternatives and original mission ownership. Evide
 JavaResourceBindingTest and CallableResourceIntegrationTest.
 
 Resource input contracts use boolean `x-loomspan-resource` on string leaves.
-True requires a complete session reference for JSON inputs; false and unmarked
+True accepts a complete bare session reference or a closed resource descriptor for JSON inputs; false and unmarked
 explicit fields keep literal text. Direct Java binary values retain typed binding.
-Executor input JSLT receives verified reference strings and registered marked host
+Executor input JSLT receives verified reference strings, original descriptor JSON and registered marked host
 references without content reads, then delivers its object unchanged. Resolve a
 selected transformed value with `invocation.resources().resolve(value)`.
 See [executor resource preparation](executor-skills.md#resource-input-preparation)
 for the complete receiving schema and transform example.
 
-Model inputs use x-loomspan-resource: true for reference-only forwarding and x-loomspan-attachment: true for model media. False behaves as omission. Marked host resources require repeatable streams; validation allocates no reference and reads no content. Authorized preparation supplies stable references to child bindings. See [standard schemas](standard-schemas.md#attachment-materialization-and-recorded-descriptors).
+Model inputs use x-loomspan-resource: true for reference-only forwarding and x-loomspan-attachment: true for model media. False behaves as omission. Marked host resources require repeatable streams; validation allocates no reference and reads no content. Authorized preparation supplies stable references for host inputs and preserves complete descriptor JSON for descriptor inputs to child bindings. See [standard schemas](standard-schemas.md#attachment-materialization-and-recorded-descriptors).
 
 Object input admission preserves nested Spring `Resource` leaves through records,
 DTOs, maps, lists and arrays. Validation and pending or released handoffs do not
@@ -227,3 +227,5 @@ Loomspan does not delete the originals. `BinaryResourceAdmissionIntegrationTest`
 verifies Object and Map entry points and deferred execution.
 
 Managed resources used as model media retain the requesting mission's authority. See [Java stream and metadata lifetime](../java-api/java-skills.md#mission-owned-binary-resources) for admitted I/O, metadata caching and best-effort cleanup limits.
+
+Java SkillResource, Spring Resource, InputStream and byte[] targets accept complete bare references or resource descriptors with `$resource`, `filename` and `contentType`. Generated default descriptions advertise both forms; nonblank authored descriptions remain exact. Resource targets expose effective metadata without reading until requested; stream and byte targets consume original content.

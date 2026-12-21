@@ -322,6 +322,35 @@ class SharedResponsesProtocolIntegrationTest {
         }
     }
 
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path mediaDirectory;
+    @ParameterizedTest @ValueSource(ints={0,1,2})
+    void sendsEffectiveAttachmentFilenameInResponsesFilePart(int form) throws Exception {
+        try (var server=new MockWebServer()) {
+            server.start(); server.enqueue(ResponsesFixtures.text("received"));
+            byte[] bytes="%PDF-1.7\ninvoice payload\n%%EOF".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            var session=ai.loomspan.internal.core.TestLoomspanSessions.create(8,"default:invoice");
+            ai.loomspan.internal.core.TestExecutionBindings.callWithSession(session,()->{
+                var vfs=new ai.loomspan.internal.vfs.SessionLocalVirtualFileSystem(mediaDirectory);
+                var resolver=new ai.loomspan.internal.vfs.DefaultRefResolver(vfs);
+                var stored=resolver.resources(session).create(form==0?"invoice.pdf":null,"application/pdf",out->out.write(bytes));
+                Object value=form==1?Map.of("$resource",stored.reference(),"filename","invoice.pdf","contentType","application/pdf"):stored.reference();
+                var manifest=new ai.loomspan.internal.skill.YamlSkillManifest();manifest.setName("invoice");manifest.setDescription("Read invoice");manifest.setModel("fixture");
+                manifest.setInputSchema(JSON.readTree("{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"x-loomspan-attachment\":true}}}"));
+                var definition=new ai.loomspan.internal.skill.YamlSkillDefinition(ai.loomspan.internal.skill.YamlSkillDefinition.Form.MODEL,"default",new org.springframework.core.io.ByteArrayResource(new byte[0]),manifest,new ai.loomspan.internal.skill.EffectiveSkillExecutionConfiguration("fixture","fixture",AiDriver.OPENAI,"fixture",null));
+                var input=new ai.loomspan.internal.runtime.attachment.DefaultMissionInputMaterializer(resolver).materialize(session,definition,"read balance",Map.of("file",value));
+                var identity=new ai.loomspan.internal.core.ModelExecutionIdentity("fixture","fixture",AiDriver.OPENAI,"fixture");
+                var request=new ai.loomspan.internal.model.ModelInteractionRequest("extract balance",input,new ai.loomspan.internal.core.ModelTraceContext(identity,"invoice","execution"),List.of(),true,null);
+                new SpringAiModelInteraction(client(model(server),requestOptions("fixture",1024).build()),ai.loomspan.internal.model.ModelInteractionMode.STANDARD).call(request);
+                return null;
+            });
+            var body=JSON.readTree(server.takeRequest(2,TimeUnit.SECONDS).getBody().readUtf8());
+            assertThat(body.findValues("filename")).as(body.toPrettyString()).singleElement().satisfies(name->{if(form<2)assertThat(name.asText()).isEqualTo("invoice.pdf");else assertThat(name.asText()).isNotBlank();});
+            assertThat(body.findValues("file_data")).as(body.toPrettyString()).hasSize(1);
+            String data=body.findValues("file_data").getFirst().asText();
+            assertThat(data).startsWith("data:application/pdf;base64,");
+            assertThat(Base64.getDecoder().decode(data.substring(data.indexOf(',')+1))).isEqualTo(bytes);
+        }
+    }
     private static OpenAiResponsesChatOptions.Builder requestOptions(String model,int cap) {
         var builder=OpenAiResponsesChatOptions.builder().model(model).maxOutputTokens(cap);
         if(model.startsWith("qwen")) builder.extraBody(Map.of("think",true));

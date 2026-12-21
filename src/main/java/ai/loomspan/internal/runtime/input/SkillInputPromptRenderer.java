@@ -121,6 +121,9 @@ public class SkillInputPromptRenderer
 
     private void appendRules(StringBuilder builder, JsonNode schema, String path, DetailLevel detailLevel)
     {
+        if (schema.path("x-loomspan-resource").asBoolean(false) || schema.path("x-loomspan-attachment").asBoolean(false)) {
+            builder.append("\nAt `").append(path).append("`: provide a complete bare ref:// reference or a resource descriptor with required string $resource and optional string-or-null filename and contentType; no other fields. Reference enum, length and format rules constrain the bare reference or inner $resource text.");
+        }
         if (permitsNull(schema))
         {
             builder.append("\nAt `").append(path).append("`: null is permitted.");
@@ -184,6 +187,7 @@ public class SkillInputPromptRenderer
 
     private String typeDescription(JsonNode schema)
     {
+        if (schema.path("x-loomspan-resource").asBoolean(false) || schema.path("x-loomspan-attachment").asBoolean(false)) return "a bare reference string or resource descriptor" + (permitsNull(schema) ? " or null" : "");
         return (type(schema).isEmpty() ? "any JSON value" : "a " + type(schema))
                 + (schema.path("type").isArray() ? " or null" : "");
     }

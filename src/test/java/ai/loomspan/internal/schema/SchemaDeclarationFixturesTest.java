@@ -43,7 +43,7 @@ class SchemaDeclarationFixturesTest {
         var attachment = compiler.compile(document("valid", "attachment-input-skill").path("input_schema"),
                 StandardSchemaCompiler.Role.INPUT, StandardSchemaCompiler.Origin.AUTHORED);
         assertTrue(attachment.tree().at("/properties/image/x-loomspan-attachment").booleanValue());
-        assertEquals("string", attachment.providerTree().at("/properties/image/type").textValue());
+        assertEquals("string", attachment.providerTree().at("/properties/image/anyOf/0/type").textValue());
         assertFalse(attachment.providerTree().at("/properties/image").has("x-loomspan-attachment"));
     }
 

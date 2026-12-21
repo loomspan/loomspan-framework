@@ -18,6 +18,8 @@ final class InputReferenceTraversal
     static Object prepare(Object value, JsonNode schema, boolean generic,
             java.util.function.BiFunction<Object, String, Object> resolver, String path)
     {
+        if (value != null && schema != null && (schema.path("x-loomspan-resource").asBoolean(false)
+                || schema.path("x-loomspan-attachment").asBoolean(false))) return resolver.apply(value, path);
         if (value instanceof Map<?, ?> map)
         {
             if (generic && map.containsKey("$resource")) return map;

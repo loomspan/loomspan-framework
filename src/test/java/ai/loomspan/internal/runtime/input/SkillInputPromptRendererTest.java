@@ -5,6 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class SkillInputPromptRendererTest
 {
+    @Test void bothMarkersAdvertiseBothFormsAtNestedMapLeaves() {
+        for(String marker:java.util.List.of("x-loomspan-resource","x-loomspan-attachment")) {
+            var contract=resolver.resolveJavaCapability("{\"type\":\"object\",\"properties\":{\"files\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\",\""+marker+"\":true}}}}");
+            for(var detail:SkillInputPromptRenderer.DetailLevel.values()) assertThat(renderer.renderToolArgumentsExample(contract,detail)).contains("$.files.*","bare ref:// reference or a resource descriptor","inner $resource text");
+        }
+    }
     private final SkillInputPromptRenderer renderer = new SkillInputPromptRenderer();
     private final SkillInputContractResolver resolver = new SkillInputContractResolver();
 

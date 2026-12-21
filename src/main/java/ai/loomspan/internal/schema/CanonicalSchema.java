@@ -14,7 +14,7 @@ public final class CanonicalSchema {
     public JsonNode tree() { return tree.deepCopy(); }
     /** Detached structural contract, without execution-local annotations. */
     public JsonNode structuralTree() { var copy = tree.deepCopy(); strip(copy); return copy; }
-    public JsonNode providerTree() { return structuralTree(); }
+    public JsonNode providerTree() { var copy = ResourceInputSchemaExpansion.expand(tree); strip(copy); return copy; }
     private static void strip(JsonNode node) {
         if (!(node instanceof ObjectNode object)) return;
         for (String name : StandardSchemaCompiler.ANNOTATIONS) object.remove(name);

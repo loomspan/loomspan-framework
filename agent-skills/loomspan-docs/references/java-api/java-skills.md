@@ -422,8 +422,8 @@ including nested leaves. Schema validation runs first. A later unavailable
 reference may fail after an earlier stream opens; binding closes that stream and
 skips the method. `CallableResourceIntegrationTest#directAndChildJavaCallsResolveEachResourceLeafOnce`
 and `JavaResourceBindingTest#laterUnavailableReferenceClosesEarlierStreamAndSkipsMethod`
-cover these boundaries. Descriptor objects are not admitted at generated marked
-resource leaves; explicitly resolve them after ordinary object admission.
+cover these boundaries. Descriptor objects bind at generated marked resource leaves
+using the same target-aware binding and cleanup.
 Framework-opened readers close on binding failure, return and exceptions, and are
 fenced on cancellation. Injected services and handles expire with their owning mission.
 A later consumer in the same live session resolves reference text with fresh authority.
@@ -444,10 +444,22 @@ Evidence: `JavaResourceBindingTest`, `CallableResourceIntegrationTest`,
 `SharedJavaDiscoveryInvocationTest` and `LoomspanPublicSurfaceArchitectureTest`.
 
 Resource input contracts use boolean `x-loomspan-resource` on string leaves.
-True requires a complete session reference for JSON inputs; false and unmarked
+True accepts a complete bare session reference or a closed resource descriptor for JSON inputs; false and unmarked
 explicit fields keep literal text. Direct Java binary values retain typed binding.
-Executor input JSLT receives verified reference strings and registered marked host
+Executor input JSLT receives verified reference strings, original descriptor JSON and registered marked host
 references without content reads, then delivers its object unchanged. Resolve a
 selected transformed value with `invocation.resources().resolve(value)`.
 See [executor resource preparation](../skill-authoring/executor-skills.md#resource-input-preparation)
 for the complete receiving schema and transform example.
+
+Binary Java input binding accepts the same closed descriptors at top-level parameters and nested DTO, array, list and typed-map leaves. SkillResource and Spring Resource retain effective metadata. InputStream and byte[] expose original content. To preserve overrides on forwarding, reconstruct ordinary JSON with `$resource: handle.reference()`, `filename: handle.getFilename()` and `contentType: handle.contentType()`; publishing a handle or reference alone retains registered metadata.
+
+When reconstructing metadata for forwarding, use an ordinary map (it permits null metadata):
+
+```java
+Map<String, Object> descriptor = new LinkedHashMap<>();
+descriptor.put("$resource", handle.reference());
+descriptor.put("filename", handle.getFilename());
+descriptor.put("contentType", handle.contentType());
+return Map.of("document", descriptor);
+```

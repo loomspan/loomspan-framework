@@ -58,12 +58,13 @@ public class SkillInputValidator
             boolean attachment = schema != null && schema.path("x-loomspan-attachment").asBoolean(false);
             boolean marked = schema != null && schema.path("x-loomspan-resource").isBoolean()
                     && schema.path("x-loomspan-resource").booleanValue() && !attachment;
-            if (marked && value != null && !runtimeValue(value)) {
+            if ((marked || attachment) && value != null && !runtimeValue(value)) {
                 try {
-                    if (!(value instanceof String text)) throw new IllegalArgumentException("Expected a complete ref:// string");
-                    ai.loomspan.internal.vfs.VfsRef.parse(text);
+                    if (value instanceof Map<?, ?> descriptor) ai.loomspan.internal.vfs.DefaultRefResolver.validateDescriptor(descriptor);
+                    else if (value instanceof String text) ai.loomspan.internal.vfs.VfsRef.parse(text);
+                    else throw new IllegalArgumentException("Expected a complete ref:// string or resource descriptor");
                 } catch (IllegalArgumentException ex) {
-                    issues.add(new SkillInputValidationIssue(path, "invalid_resource", ex.getMessage(), value));
+                    issues.add(new SkillInputValidationIssue(path, attachment ? "invalid_attachment" : "invalid_resource", ex.getMessage(), value));
                     return null;
                 }
             }

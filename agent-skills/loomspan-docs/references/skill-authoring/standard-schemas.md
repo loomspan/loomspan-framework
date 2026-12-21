@@ -367,9 +367,9 @@ Actual planner and engine tests cover canonical semantics, bindings/evidence, ex
 
 Untransformed generic executor inputs resolve whole session references recursively outside opaque `$resource` objects; explicit schemas retain declared reference selection. See [executor resource lifetime](executor-skills.md#mission-owned-binary-resources). `ExecutorResourceIntegrationTest` covers public producer/consumer exchange.
 
-A non-null marked JSON value must be a complete well-formed `ref://` string.
-Descriptor objects are ordinary JSON, not marked-string inputs: admit them under
-an ordinary object schema and select them explicitly through `SkillResources.resolve`.
+A non-null marked JSON value accepts a complete well-formed `ref://` string or
+a closed resource descriptor as defined below. Under ordinary object schemas,
+descriptors remain JSON and require explicit selection through `SkillResources.resolve`.
 Untransformed generic executor traversal preserves any `$resource` object intact,
 including malformed nested contents; other bare references still resolve.
 See [explicit descriptor rules](executor-skills.md#explicit-resource-descriptors).
@@ -389,3 +389,7 @@ planning provider requests: the parent forwards reference text without media,
 and an attachment-marked analysis child independently selects `image/png` media.
 
 Managed resources used as model media retain the requesting mission's authority. See [Java stream and metadata lifetime](../java-api/java-skills.md#mission-owned-binary-resources) for admitted I/O, metadata caching and best-effort cleanup limits.
+
+### Marked resource representations
+
+Both true resource and attachment markers retain string shorthand in declarations. They admit a complete bare reference or a closed object with required non-null string `$resource` and optional string-or-null `filename` and `contentType`. Null metadata means unspecified. Leaf nullability never permits null inside `$resource`. Reference enum, minLength, maxLength and format assertions apply equally to the bare string and inner reference; surrounding requiredness, closed objects and array bounds remain effective. False markers do not select descriptors. The markers cannot both be true. Executors reject attachment markers. Ordinary literal objects remain JSON.

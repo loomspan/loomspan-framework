@@ -213,6 +213,12 @@ class DeclaredChildInputBindingsIntegrationTest {
             received.set(Map.of("caseId",caseId,"context",context)); return "COMPLETE";
         }
     }
+    static class EmailDouble {
+        @SkillMethod(name="send-invoice",description="Send invoice using local email double")
+        public String email(ai.loomspan.api.SkillResource document) throws java.io.IOException {
+            try(var input=document.getInputStream()) { input.readAllBytes(); } return "sent";
+        }
+    }
     @org.junit.jupiter.api.Test
     void completeAuthoringExampleLoadsAsOneValidatedGeneration() throws Exception {
         String topic=Files.readString(Path.of("agent-skills/loomspan-docs/references/skill-authoring/input-bindings.md"));
@@ -223,14 +229,16 @@ class DeclaredChildInputBindingsIntegrationTest {
             String yaml=blocks.group(1).replace("model: assistant", "model: local");
             Files.writeString(skills.resolve("example" + count++ + ".yaml"),yaml);
         }
-        assertThat(count).isEqualTo(3);
-        new ApplicationContextRunner().withUserConfiguration(App.class).withPropertyValues(
+        assertThat(count).isEqualTo(5);
+        new ApplicationContextRunner().withUserConfiguration(App.class).withBean(EmailDouble.class).withPropertyValues(
                 "spring.main.web-application-type=none", "loomspan.skills.locations="+skills.toUri()+"*.yaml",
                 "loomspan.connections.local.driver=openai", "loomspan.connections.local.base-url=http://127.0.0.1:1",
                 "loomspan.connections.local.api-key=local-test", "loomspan.models.local.connection=local",
                 "loomspan.models.local.provider-model=deterministic").run(context -> {
             assertThat(context).hasNotFailed();
             var catalog=context.getBean(ai.loomspan.api.SkillReloader.class).snapshot("default");
+            assertThat(catalog.skill("forward-invoice")).isPresent();
+            assertThat(catalog.skill("read-invoice")).isPresent();
             assertThat(catalog.skill("root")).isPresent();
             assertThat(catalog.skill("producer")).isPresent();
             assertThat(catalog.skill("consumer")).isPresent();

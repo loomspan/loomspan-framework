@@ -10,6 +10,12 @@ import static org.assertj.core.api.Assertions.*;
 
 /** Real selection traversal; DefaultRefResolver's session/VFS integration is separately retained. */
 class InputReferenceTraversalTest {
+    @Test void markedDescriptorIsSelectedBeforeItsMapContents() {
+        var descriptor=Map.of("$resource","ref://file","filename","invoice.pdf");
+        var visits=new ArrayList<Object>();
+        var result=(Map<?,?>)resolve(Map.of("file",descriptor),"{\"type\":\"object\",\"properties\":{\"file\":"+MARK+"}}",false,value->{visits.add(value);return "handle";});
+        assertThat(result.get("file")).isEqualTo("handle");assertThat(visits).containsExactly(descriptor);
+    }
     @Test void genericTraversalKeepsReservedResourceObjectsOpaque() {
         var descriptor=Map.of("$resource","ref://unavailable","nested",List.of("ref://also-unavailable"));
         var visited=new ArrayList<Object>();

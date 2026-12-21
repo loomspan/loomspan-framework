@@ -190,7 +190,7 @@ class JavaInputDeclarationTest {
             assertThat(node.path("type").asText()).isEqualTo("string");assertThat(node.path("x-loomspan-resource").asBoolean()).isTrue();
             assertThat(c.inputContract().schema().providerTree().path("properties").path(entry.getKey()).has("x-loomspan-resource")).isFalse();
         }
-        assertThat(property(c,"fallback").path("description").asText()).isEqualTo("Provide a ref:// URI for the resource content.");
+        assertThat(property(c,"fallback").path("description").asText()).isEqualTo("Provide a bare ref:// URI or a resource descriptor ($resource, filename, contentType) for the resource content.");
         assertThat(c.inputContract().schema().tree().path("required").toString()).isEqualTo("[\"resource\",\"bytes\",\"fallback\"]");
     }
     record RuntimeShapes(Resource direct, List<Resource> items, Map<String,Resource> values, byte[] bytes, InputStream stream) { }
@@ -342,9 +342,9 @@ class JavaInputDeclarationTest {
     }
     @Test void absentAndBlankRuntimeDescriptionsRetainFallbackGuidance() {
         var c=register(new DefaultDescriptions());
-        assertThat(property(c,"resource").path("description").asText()).isEqualTo("Provide a ref:// URI for the resource content.");
-        assertThat(property(c,"stream").path("description").asText()).isEqualTo("Provide a ref:// URI for the stream content.");
-        assertThat(property(c,"bytes").path("description").asText()).isEqualTo("Provide a ref:// URI for binary content.");
+        assertThat(property(c,"resource").path("description").asText()).isEqualTo("Provide a bare ref:// URI or a resource descriptor ($resource, filename, contentType) for the resource content.");
+        assertThat(property(c,"stream").path("description").asText()).isEqualTo("Provide a bare ref:// URI or a resource descriptor ($resource, filename, contentType) for the stream content.");
+        assertThat(property(c,"bytes").path("description").asText()).isEqualTo("Provide a bare ref:// URI or a resource descriptor ($resource, filename, contentType) for binary content.");
     }
     static class ConcreteHandles { Object received; @SkillMethod(description="concrete") String handles(ArrayList<Resource> value){received=value;return "ok";} }
     @Test void concreteResourceContainerRemainsAssignableWithoutSerializingChildren() {

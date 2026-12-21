@@ -144,13 +144,13 @@ public class DefaultMissionInputMaterializer implements MissionInputMaterializer
     {
         String source;
         Resource resource;
-        if (value instanceof String || value instanceof ai.loomspan.api.SkillResource)
+        if (value instanceof Map<?, ?> || value instanceof String || value instanceof ai.loomspan.api.SkillResource)
         {
-            source = value instanceof String ref ? ref : ((ai.loomspan.api.SkillResource) value).reference();
+            source = value instanceof Map<?, ?> descriptor ? String.valueOf(descriptor.get("$resource")) : value instanceof String ref ? ref : ((ai.loomspan.api.SkillResource) value).reference();
             try
             {
                 if (value instanceof String ref) ai.loomspan.internal.vfs.VfsRef.parse(ref);
-                Object resolved = refResolver.resolveArgument(value, session);
+                Object resolved = value instanceof Map<?, ?> ? refResolver.resources(session).resolve(value) : refResolver.resolveArgument(value, session);
                 if (!(resolved instanceof Resource resolvedResource))
                     throw new IllegalArgumentException("resolved value was not a Resource");
                 resource = resolvedResource;

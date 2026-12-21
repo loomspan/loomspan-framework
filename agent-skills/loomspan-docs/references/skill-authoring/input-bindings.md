@@ -305,10 +305,70 @@ validation and resource preparation. Marked resource and attachment shapes remai
 ineligible for automatic dispatch even when all destinations are bound.
 See [resource input preparation](executor-skills.md#resource-input-preparation).
 
-Model mission input snapshots carry prepared business values: marked host resource fields become full stable session references before child bindings run. Attachment descriptors belong to model rendering and diagnostics, not binding sources. False resource and attachment flags leave ordinary dispatch eligibility unchanged.
+Model mission input snapshots carry prepared business values: marked host resource fields become full stable session references before child bindings run; descriptor inputs retain the complete original JSON with metadata overrides. Attachment descriptors belong to model rendering and diagnostics, not binding sources. False resource and attachment flags leave ordinary dispatch eligibility unchanged.
 
 `BinaryResourceWorkflowIntegrationTest` exercises a structured generated document
 bound from a foreign Java child's result into the upload child's resource input.
 The upload returns an application-owned durable identifier.
 `BinaryResourceModelWorkflowIntegrationTest` verifies actual planning child input
 bindings retain the prepared host reference and select media only for the receiver.
+
+### Choosing file consumption
+
+**Does the model need to read the file?**
+
+| Need | Receiving declaration | Model receives |
+| --- | --- | --- |
+| Select and forward a file | x-loomspan-resource: true | Full descriptor JSON, no file bytes or media |
+| Read file contents | x-loomspan-attachment: true | Rendered attachment metadata and file media |
+| Ask an email skill to attach the PDF | x-loomspan-resource: true | Full descriptor JSON; the email executor reads bytes |
+
+Use the same input in either receiving skill:
+
+```json
+{"document":{"$resource":"ref://invoice","filename":"invoice.pdf","contentType":"application/pdf"}}
+```
+
+A forwarding model preserves the complete object when calling the application's email executor:
+
+```yaml
+name: forward-invoice
+description: Forward an invoice to the email capability
+model: assistant
+allowed_skills: [{name: send-invoice}]
+input_schema:
+  type: object
+  required: [document]
+  additionalProperties: false
+  properties:
+    document:
+      type: string
+      x-loomspan-resource: true
+prompt: |
+  Call the available email capability with the complete document object.
+  Preserve $resource, filename and contentType.
+  Do not claim to have read the invoice.
+```
+
+The application registers a Spring bean with a Java `@SkillMethod(name = "send-invoice", description = "Send the invoice by email")` method accepting `SkillResource document`. Java generates its resource-marked input contract. The method receives a managed handle and reads its stream to attach original bytes. This example requires that application capability; it does not install an email integration.
+
+The reading model selects media explicitly:
+
+```yaml
+name: read-invoice
+description: Extract the outstanding invoice balance
+model: assistant
+input_schema:
+  type: object
+  required: [document]
+  additionalProperties: false
+  properties:
+    document:
+      type: string
+      x-loomspan-attachment: true
+prompt: |
+  Read the attached invoice.pdf and report the outstanding balance.
+  Preserve the currency and distinguish it from the invoice total.
+```
+
+Forwarding the whole object through input bindings preserves metadata overrides. Selecting only /document/$resource preserves registered metadata instead. Standard JSLT can rename or duplicate the complete object: `{"attachment": .document, "copy": .document}`. After input JSLT an executor explicitly resolves its selected result. A producer can construct the descriptor with standard JSLT: `{"$resource": .reference, "filename": .filename, "contentType": .contentType}`. No automatic output scanning occurs.

@@ -27,6 +27,7 @@ class JavaResourceBindingTest {
    assertThat(upload.document().getContentAsByteArray()).containsExactly(1,2);
    return "ok";
   }
+  @SkillMethod(description="Send invoice using local email double") String email(SkillResource attachment) throws IOException { assertThat(attachment.getFilename()).isEqualTo("invoice.pdf"); assertThat(attachment.contentType()).isEqualTo("application/pdf"); assertThat(attachment.getContentAsByteArray()).containsExactly(1,2); calls++; return "sent"; }
   @SkillMethod(description="resource fixture") String stream(InputStream input, Integer number) {calls++;reader=input;return "ok";}
   @SkillMethod(description="resource fixture") String twostreams(InputStream input, SkillResource later) {calls++;reader=input;return "ok";}
  }
@@ -37,6 +38,31 @@ class JavaResourceBindingTest {
   var processor=SkillMethodBeanPostProcessor.create(mapper,LoomspanJacksonCodecs.defaults().schemaTree());
   processor.setBeanFactory(beans);processor.postProcessAfterInitialization(bean,"app");
   return processor.capabilities().stream().filter(c->c.identity().localName().equals(method)).findFirst().orElseThrow();
+ }
+ @Test void descriptorsBindAllBinaryTargetsAndPreserveTransformJson() throws Exception {
+  var email=capability(new Application(),"email",LoomspanJacksonCodecs.defaults().applicationConversion());
+  var session=TestLoomspanSessions.withId("descriptors","default:receive",2);
+  TestExecutionBindings.callWithSession(session,()->{
+   var opens=new AtomicInteger();
+   var host=new ByteArrayResource(new byte[]{1,2}) {public InputStream getInputStream() throws IOException {opens.incrementAndGet();return super.getInputStream();}};
+   var reference=beans.getBean(VirtualFileSystem.class).register(session,host,"file").reference();
+   var descriptor=Map.of("$resource",reference,"filename","invoice.pdf","contentType","application/pdf");
+   var mapper=LoomspanJacksonCodecs.defaults().applicationConversion(); var streams=new ArrayList<InputStream>();
+   var binder=new JavaResourceInputBinder(mapper,beans,streams);
+   var managed=(SkillResource)binder.bind(descriptor,mapper.constructType(SkillResource.class),"file");
+   assertThat(managed.getFilename()).isEqualTo("invoice.pdf");assertThat(managed.contentType()).isEqualTo("application/pdf");
+   var resource=(Resource)binder.bind(descriptor,mapper.constructType(Resource.class),"file");
+   assertThat(resource.getFilename()).isEqualTo("invoice.pdf");assertThat(opens).hasValue(0);
+   var input=(InputStream)binder.bind(descriptor,mapper.constructType(InputStream.class),"file");assertThat(input.readAllBytes()).containsExactly(1,2);
+   assertThat((byte[])binder.bind(descriptor,mapper.constructType(byte[].class),"file")).containsExactly(1,2);
+   for(var stream:streams) stream.close();
+   assertThat(email.invoker().invoke(Map.of("attachment",descriptor))).isEqualTo("sent");
+   var resolver=beans.getBean(RefResolver.class);
+   assertThat(resolver.prepareExecutorValue(descriptor,session,"/file",true)).isEqualTo(descriptor);
+   assertThat(resolver.prepareExecutorValue(descriptor,session,"/file",false)).isInstanceOf(SkillResource.class);
+   assertThatThrownBy(()->resolver.prepareExecutorValue(Map.of("$resource",reference,"filename","../bad"),session,"/dropped",true)).hasMessageContaining("/dropped");
+   return null;
+  });
  }
  @Test void nestedResourcesRemainLiveWithoutSerialization() {
   var app=new Application();var mapper=JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();

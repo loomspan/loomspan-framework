@@ -10,12 +10,24 @@ import static org.assertj.core.api.Assertions.*;
 
 class SkillInputValidatorTest
 {
-    @Test void descriptorsRemainOrdinaryJsonAndRejectAtMarkedStrings() {
+    @Test void acceptsDescriptorAndBareReferenceAtMarkedLeaves() {
         var descriptor=Map.of("$resource","ref://document","filename","invoice.pdf");
         for(var origin:StandardSchemaCompiler.Origin.values()) {
-            assertThat(validator.validate(input(descriptor),contract(root(marked("")),origin)).valid()).isFalse();
+            var admitted=validator.validate(input(descriptor),contract(root(marked("")),origin));
+            assertThat(admitted.issues()).isEmpty();
             var result=validator.validate(input(descriptor),contract(root("{\"type\":\"object\"}"),origin));
             assertThat(result.valid()).isTrue();assertThat(result.normalizedInput()).isEqualTo(input(descriptor));
+        }
+    }
+    @Test void mixedLiveAndDescriptorLeavesRetainAssertions() {
+        for(String marker:List.of("x-loomspan-resource","x-loomspan-attachment")) {
+            String leaf="{\"type\":\"string\",\""+marker+"\":true,\"enum\":[\"ref://valid\"],\"minLength\":8}";
+            var c=contract(root("{\"type\":\"array\",\"items\":"+leaf+"}"));
+            var live=new NoReadResource();
+            assertThat(validator.validate(input(List.of(live,Map.of("$resource","ref://valid","filename","invoice.pdf"))),c).valid()).isTrue();
+            for(var bad:List.of(Map.of("$resource","ref://other"),Map.of("$resource","ref://valid","extra",true),Map.of("$resource","ref://valid","filename","../bad")))
+                assertThat(validator.validate(input(List.of(live,bad)),c).valid()).isFalse();
+            assertThat(live.opens).isZero();
         }
     }
     @Test void rejectsPlainStringAtResourceLeaf() {
@@ -129,7 +141,7 @@ class SkillInputValidatorTest
         assertThat(validator.validate(input(4),c).valid()).isFalse();
         assertThat(c.schema().tree()).isEqualTo(canonical);assertThat(c.schema().providerTree()).isEqualTo(provider);
         assertThat(provider.at("/properties/value").has("x-loomspan-resource")).isFalse();
-        assertThat(provider.at("/properties/value/type").asText()).isEqualTo("string");
+        assertThat(provider.at("/properties/value/anyOf/0/type").asText()).isEqualTo("string");
         assertThat(resource.opens).isZero();assertThat(stream.reads).isZero();
     }
 

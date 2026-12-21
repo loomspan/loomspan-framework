@@ -55,8 +55,12 @@ public final class SpringAiModelInteraction implements ModelInteraction
             request = request.user(user ->
             {
                 user.text(interactionRequest.input().userText());
-                interactionRequest.input().attachments().forEach(attachment -> user.media(
-                        MimeTypeUtils.parseMimeType(attachment.contentType()), attachment.resource()));
+                interactionRequest.input().attachments().forEach(attachment -> {
+                    var media = org.springframework.ai.content.Media.builder()
+                            .mimeType(MimeTypeUtils.parseMimeType(attachment.contentType())).data(attachment.resource());
+                    if (attachment.name() != null) media.name(attachment.name());
+                    user.media(media.build());
+                });
             });
         }
         if (exposeControl || !interactionRequest.capabilities().isEmpty())

@@ -40,7 +40,7 @@ public final class StandardSchemaCompiler {
             var error = errors.getFirst();
             throw failure(error.getInstanceLocation().toString(), error.toString());
         }
-        var validator = registry.getSchema(copy);
+        var validator = registry.getSchema(ResourceInputSchemaExpansion.expand(copy));
         validator.initializeValidators();
         return new CanonicalSchema(copy, validator);
     }

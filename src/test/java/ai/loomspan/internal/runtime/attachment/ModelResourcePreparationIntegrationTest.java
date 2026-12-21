@@ -200,6 +200,26 @@ class ModelResourcePreparationIntegrationTest {
             }
         }
     }
+    @Test void resourceDescriptorForwardsWithoutReadsUntilAttachmentConsumer() throws Exception {
+        var session=TestLoomspanSessions.create(8,"default:test-entry");
+        var binding=TestExecutionBindings.missionBinding(session);
+        var opens=new AtomicInteger();
+        var vfs=new SessionLocalVirtualFileSystem(directory.resolve("descriptor"));
+        ExecutionBindingScope.callWith(binding,()->{
+            var host=new ByteArrayResource(new byte[]{1,2,3}) { public java.io.InputStream getInputStream() throws java.io.IOException { opens.incrementAndGet(); return super.getInputStream(); } };
+            var ref=vfs.register(session,host,"/file").reference();
+            var descriptor=Map.of("$resource",ref,"filename","invoice.pdf","contentType","application/pdf");
+            var input=Map.<String,Object>of("file",descriptor);
+            var materializer=new DefaultMissionInputMaterializer(new DefaultRefResolver(vfs));
+            var first=materializer.materialize(session,definition(false),"forward",input);
+            assertThat(first.preparedInput()).isEqualTo(input);assertThat(first.attachments()).isEmpty();assertThat(opens).hasValue(0);
+            var again=materializer.materialize(session,definition(false),"forward again",first.preparedInput());
+            assertThat(again.preparedInput()).isEqualTo(input);assertThat(opens).hasValue(0);
+            var read=materializer.materialize(session,definition(true),"read balance",again.preparedInput());
+            assertThat(read.attachments()).singleElement().satisfies(media->{assertThat(media.name()).isEqualTo("invoice.pdf");assertThat(media.contentType()).isEqualTo("application/pdf");});
+            assertThat(opens).hasValue(1);return null;
+        });
+    }
     private YamlSkillDefinition definition(boolean attachment) {
         var manifest = new YamlSkillManifest(); manifest.setName("test-entry"); manifest.setDescription("test"); manifest.setModel("model");
         manifest.setInputSchema(ai.loomspan.internal.serialization.LoomspanJacksonCodecs.defaults().schemaTree().readTree("{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"string\",\"" + (attachment ? "x-loomspan-attachment" : "x-loomspan-resource") + "\":true}}}"));

@@ -304,7 +304,7 @@ class CapabilityExecutionRouterTest {
                           "properties": {
                             "payload": {
                               "type": "string",
-                              "description": "Provide a ref:// URI for binary content.",
+                              "description": "Provide a bare ref:// URI or a resource descriptor ($resource, filename, contentType) for binary content.",
                               "x-loomspan-resource": true
                             }
                           },
@@ -318,7 +318,7 @@ class CapabilityExecutionRouterTest {
                           "properties": {
                             "payload": {
                               "type": "string",
-                              "description": "Provide a ref:// URI for binary content.",
+                              "description": "Provide a bare ref:// URI or a resource descriptor ($resource, filename, contentType) for binary content.",
                               "x-loomspan-resource": true
                             }
                           },

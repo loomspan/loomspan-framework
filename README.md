@@ -636,9 +636,9 @@ consumers can reuse the digest after its computing owner expires. An expired han
 cannot use the cache. Hosts own content stability.
 
 Resource input contracts use boolean `x-loomspan-resource` on string leaves.
-True requires a complete session reference for JSON inputs; false and unmarked
+True accepts a complete bare session reference or a closed resource descriptor for JSON inputs; false and unmarked
 explicit fields keep literal text. Direct Java binary values retain typed binding.
-Executor input JSLT receives verified reference strings and registered marked host
+Executor input JSLT receives verified reference strings, original descriptor JSON and registered marked host
 references without content reads, then delivers its object unchanged. Resolve a
 selected transformed value with `invocation.resources().resolve(value)`.
 See [executor resource preparation](agent-skills/loomspan-docs/references/skill-authoring/executor-skills.md#resource-input-preparation)
@@ -659,9 +659,7 @@ Filename uses supplied then original metadata; explicit MIME wins, otherwise a
 specific original wins, with filename inference for absent/octet-stream originals.
 Resolving a live view retains overrides; resolving its reference returns original
 metadata. Generic executor traversal preserves `$resource` objects intact, even
-malformed ones, while sibling bare references still resolve. Marked string inputs
-still require references; descriptor objects need ordinary object admission and
-explicit resolution. See [descriptor rules and examples](agent-skills/loomspan-docs/references/skill-authoring/executor-skills.md#explicit-resource-descriptors).
+malformed ones, while sibling bare references still resolve. Marked string inputs accept complete bare references and closed descriptors; the receiving marker selects resource forwarding or attachment media. See [descriptor rules and examples](agent-skills/loomspan-docs/references/skill-authoring/executor-skills.md#explicit-resource-descriptors).
 Invalid, unknown, foreign and expired
 values fail. The service, handles and readers retain the original owning mission
 across helper threads and other thread bindings. Access ends when owning work
@@ -741,3 +739,61 @@ Executor inputs use the resource flag and reject attachment requests. Attachment
 retain managed MIME metadata or infer it from ordinary filenames, with octet-stream
 fallback, and obey the independent `loomspan.session.attachments.max-size` limit.
 See [schema and attachment contracts](agent-skills/loomspan-docs/references/skill-authoring/standard-schemas.md).
+
+For consumer-controlled file forwarding and reading, start with **Does the model need to read the file?** See the [receiving skill examples and decision table](agent-skills/loomspan-docs/references/skill-authoring/input-bindings.md#choosing-file-consumption).
+
+| Model task | Receiving marker |
+| --- | --- |
+| Select by filename or MIME and forward the full descriptor | `x-loomspan-resource: true` |
+| Ask an email skill to send the PDF; the email executor reads bytes | `x-loomspan-resource: true` |
+| Read the PDF to extract its outstanding balance | `x-loomspan-attachment: true` |
+
+Use the same input in either receiving skill:
+
+```json
+{"document":{"$resource":"ref://invoice","filename":"invoice.pdf","contentType":"application/pdf"}}
+```
+
+A forwarding model preserves the complete object when calling the application's email executor:
+
+```yaml
+name: forward-invoice
+description: Forward an invoice to the email capability
+model: assistant
+allowed_skills: [{name: send-invoice}]
+input_schema:
+  type: object
+  required: [document]
+  additionalProperties: false
+  properties:
+    document:
+      type: string
+      x-loomspan-resource: true
+prompt: |
+  Call the available email capability with the complete document object.
+  Preserve $resource, filename and contentType.
+  Do not claim to have read the invoice.
+```
+
+The application registers a Spring bean with a Java `@SkillMethod(name = "send-invoice", description = "Send the invoice by email")` method accepting `SkillResource document`. Java generates its resource-marked input contract. The method receives a managed handle and reads its stream to attach original bytes. This example requires that application capability; it does not install an email integration.
+
+The reading model selects media explicitly:
+
+```yaml
+name: read-invoice
+description: Extract the outstanding invoice balance
+model: assistant
+input_schema:
+  type: object
+  required: [document]
+  additionalProperties: false
+  properties:
+    document:
+      type: string
+      x-loomspan-attachment: true
+prompt: |
+  Read the attached invoice.pdf and report the outstanding balance.
+  Preserve the currency and distinguish it from the invoice total.
+```
+
+Forwarding the whole object through input bindings preserves metadata overrides. Selecting only /document/$resource preserves registered metadata instead. Standard JSLT can rename or duplicate the complete object: `{"attachment": .document, "copy": .document}`. After input JSLT an executor explicitly resolves its selected result. A producer can construct the descriptor with standard JSLT: `{"$resource": .reference, "filename": .filename, "contentType": .contentType}`. No automatic output scanning occurs.

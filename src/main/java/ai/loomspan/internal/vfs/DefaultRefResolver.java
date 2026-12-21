@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 
 public class DefaultRefResolver implements RefResolver
 {
+    public static void validateDescriptor(java.util.Map<?, ?> descriptor) { InvocationSkillResources.validateDescriptor(descriptor); }
     private static final Pattern STRICT_REF_PATTERN = Pattern.compile("^ref://\\S+$");
 
     private final VirtualFileSystem virtualFileSystem;
@@ -33,10 +34,11 @@ public class DefaultRefResolver implements RefResolver
     @Override public Object prepareExecutorValue(Object value, LoomspanSession session, String path, boolean transformed) {
         try {
             Object prepared;
-            if (value instanceof ai.loomspan.api.SkillResource) prepared = resources(session).resolve(value);
+            if (value instanceof java.util.Map<?, ?>) prepared = resources(session).resolve(value);
+            else if (value instanceof ai.loomspan.api.SkillResource) prepared = resources(session).resolve(value);
             else if (value instanceof org.springframework.core.io.Resource source) prepared = virtualFileSystem.register(session, source, path);
             else prepared = resolveArgument(value, session);
-            if (transformed && value instanceof String) return value;
+            if (transformed && (value instanceof String || value instanceof java.util.Map<?, ?>)) return value;
             return transformed && prepared instanceof ai.loomspan.api.SkillResource resource ? resource.reference() : prepared;
         } catch (java.io.IOException | RuntimeException ex) {
             throw new IllegalArgumentException("Resource input at " + path + ": " + ex.getMessage(), ex);

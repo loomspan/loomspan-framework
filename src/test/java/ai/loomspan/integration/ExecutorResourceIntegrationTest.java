@@ -13,7 +13,8 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 class ExecutorResourceIntegrationTest {
  @TempDir Path directory;
- @Test void outputTransformPublishesOpaqueDescriptorsForExplicitConsumption() throws Exception {
+ @org.junit.jupiter.params.ParameterizedTest @org.junit.jupiter.params.provider.ValueSource(ints={0,1,2})
+ void outputTransformPublishesDescriptorsForSelectedConsumption(int mode) throws Exception {
   Files.writeString(directory.resolve("describe.yaml"),"""
     name: describe
     description: Describe bytes
@@ -27,7 +28,8 @@ class ExecutorResourceIntegrationTest {
     """);
   Files.writeString(directory.resolve("select.yaml"),"name: select\ndescription: Select bytes\nexecutor: descriptor-consumer\n");
   Files.writeString(directory.resolve("parent.yaml"),"name: parent\ndescription: Exchange descriptors\nmodel: local\nallowed_skills: [{name: default:describe}, {name: default:select}]\n");
-  var app=new DescriptorApplication();
+  if(mode>0) Files.writeString(directory.resolve("select.yaml"),"name: select\ndescription: Select bytes\nexecutor: descriptor-consumer\ninput_schema:\n  type: object\n  properties:\n    document: {type: string, x-loomspan-resource: true}\n    malformed: {type: object}\n    bare: {type: string, x-loomspan-resource: true}\n"+(mode==2?"input_transform:\n  language: jslt\n  expression: '{\"renamed\": .document, \"copy\": .document, \"referenceOnly\": .document.\"$resource\", \"malformed\": .malformed, \"bare\": .bare}'\n":""));
+  var app=new DescriptorApplication(); app.mode=mode;
   try(var provider=new MockWebServer()) {
    var requestNumber=new java.util.concurrent.atomic.AtomicInteger();
    provider.setDispatcher(new okhttp3.mockwebserver.Dispatcher(){
@@ -52,13 +54,15 @@ class ExecutorResourceIntegrationTest {
   }
  }
  static class DescriptorApplication {
-  volatile String reference;boolean consumed;
+  volatile String reference;boolean consumed;int mode;
   @SkillExecutor(name="descriptor-producer") public Object produce(SkillExecutorInvocation call)throws IOException {
    var resource=call.resources().create(null,null,out->out.write("abc".getBytes()));reference=resource.reference();
    return Map.of("reference",reference,"row",Map.of("name","invoice.pdf","type","application/pdf"));
   }
   @SkillExecutor(name="descriptor-consumer") public Object consume(SkillExecutorInvocation call)throws IOException {
-   var descriptor=(Map<?,?>)call.input().get("document");
+   var descriptor=mode==1 ? Map.of("$resource",reference,"filename","invoice.pdf","contentType","application/pdf") : (Map<?,?>)call.input().get(mode==2?"renamed":"document");
+   if(mode==2) { assertThat(call.input().get("copy")).isEqualTo(descriptor); assertThat(call.resources().resolve(call.input().get("referenceOnly")).getFilename()).isNull(); assertThat(call.input()).doesNotContainKey("document"); }
+   if(mode==1) assertThat(((SkillResource)call.input().get("document")).getFilename()).isEqualTo("invoice.pdf");
    assertThat(descriptor.get("$resource")).isEqualTo(reference);
    var malformed=(Map<?,?>)call.input().get("malformed");assertThat(malformed.get("unknown")).isEqualTo(List.of("ref://also-unavailable"));
    assertThatThrownBy(()->call.resources().resolve(malformed)).hasMessageContaining("unknown");
@@ -66,8 +70,9 @@ class ExecutorResourceIntegrationTest {
    assertThat(selected.getContentAsByteArray()).containsExactly("abc".getBytes());
    assertThat(call.resources().resolve(selected).getFilename()).isEqualTo("invoice.pdf");
    assertThat(call.resources().resolve(descriptor.get("$resource")).getFilename()).isNull();
-   assertThat(call.input().get("bare")).isInstanceOf(SkillResource.class);
-   assertThat(((SkillResource)call.input().get("bare")).getFilename()).isNull();consumed=true;
+   if(mode==2) assertThat(call.input().get("bare")).isEqualTo(reference);
+   else assertThat(call.input().get("bare")).isInstanceOf(SkillResource.class);
+   assertThat(call.resources().resolve(mode==2 ? call.input().get("bare") : (SkillResource)call.input().get("bare")).getFilename()).isNull();consumed=true;
    return descriptor;
   }
  }

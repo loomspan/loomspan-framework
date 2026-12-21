@@ -9,6 +9,16 @@ import static ai.loomspan.internal.schema.StandardSchemaCompiler.*;
 import static ai.loomspan.internal.schema.StandardSchemaCompilerTest.*;
 
 class CanonicalSchemaTest {
+    @Test void descriptorsShareReferenceAssertionsAndExplicitNullability() {
+        for (var origin : Origin.values()) for (String marker : List.of("x-loomspan-resource", "x-loomspan-attachment")) {
+            String leaf = "{\"type\":[\"string\",\"null\"],\""+marker+"\":true,\"enum\":[\"ref://session/document\",null],\"minLength\":10,\"format\":\"uri\"}";
+            var schema=COMPILER.compile(root(leaf),Role.INPUT,origin);
+            for (String value:List.of("null", "\"ref://session/document\"", "{\"$resource\":\"ref://session/document\",\"filename\":null}")) check(schema,"{\"x\":"+value+"}",true);
+            for (String value:List.of("{\"$resource\":null}","{\"$resource\":\"ref://other/document\"}","{\"$resource\":\"ref://session/document\",\"extra\":1}")) check(schema,"{\"x\":"+value+"}",false);
+            assertEquals("string",schema.tree().at("/properties/x/type/0").asText());
+            assertFalse(schema.providerTree().at("/properties/x").has("enum"));
+        }
+    }
     static final String ATTACHMENT="true";
     static String attached(String type) { return "{\"type\":"+type+",\"description\":\"keep\",\"minLength\":1,\"x-loomspan-attachment\":"+ATTACHMENT+"}"; }
     @Test void attachmentShapesAndProviderCopiesVisitOnlySchemaNodes() {
@@ -16,7 +26,7 @@ class CanonicalSchemaTest {
         var tree=json("{\"type\":\"object\",\"required\":[\"single\"],\"properties\":{\"single\":"+attached("[\"null\",\"string\"]")+",\"nested\":{\"type\":\"object\",\"properties\":{\"x-loomspan-attachment\":"+attached("\"string\"")+"}},\"strings\":{\"type\":\"array\",\"items\":"+attached("\"string\"")+"},\"objects\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"x\":"+attached("\"string\"")+"}}},\"map\":{\"type\":\"object\",\"additionalProperties\":"+attached("\"string\"")+"}}}");
         var schema=COMPILER.compile(tree,Role.INPUT,Origin.AUTHORED);var before=schema.tree();var provider=schema.providerTree();
         for(String location:List.of("/properties/single","/properties/nested/properties/x-loomspan-attachment","/properties/strings/items","/properties/objects/items/properties/x","/properties/map/additionalProperties")) {
-            assertTrue(before.at(location).has("x-loomspan-attachment"));assertFalse(provider.at(location).has("x-loomspan-attachment"));assertEquals("keep",provider.at(location).path("description").asText());assertEquals(1,provider.at(location).path("minLength").asInt());
+            assertTrue(before.at(location).has("x-loomspan-attachment"));assertFalse(provider.at(location).has("x-loomspan-attachment"));assertEquals("keep",provider.at(location).path("description").asText());assertEquals(1,provider.at(location).at("/anyOf/0/minLength").asInt());
         }
         assertTrue(provider.path("properties").path("nested").path("properties").has("x-loomspan-attachment"));
         assertEquals(before,schema.tree());check(schema,"{\"single\":null}",true);check(schema,"{}",false);

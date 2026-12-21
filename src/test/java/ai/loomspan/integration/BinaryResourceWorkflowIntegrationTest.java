@@ -20,12 +20,13 @@ class BinaryResourceWorkflowIntegrationTest {
   byte[] durable;
   @SkillMethod(namespace="generation", description="Generate report")
   public Object generate(SkillResources resources) throws IOException {
-   owner=resources; produced=resources.create("reports/April Invoice.pdf","application/pdf",out->out.write("report bytes".getBytes()));
-   return Map.of("document",produced);
+   owner=resources; produced=resources.create(null,null,out->out.write("report bytes".getBytes()));
+   return Map.of("document",Map.of("$resource",produced.reference(),"filename","invoice.pdf","contentType","application/pdf"));
   }
   @SkillMethod(namespace="storage", description="Upload report")
   public String upload(SkillResource document, SkillResources resources) throws IOException {
    assertThatThrownBy(produced::reference).isInstanceOf(IllegalStateException.class);
+   assertThat(document.getFilename()).isEqualTo("invoice.pdf"); assertThat(document.contentType()).isEqualTo("application/pdf");
    receiver=resources; consumed=document; reader=document.getInputStream(); durable=reader.readAllBytes();
    return "provider:report-123";
   }

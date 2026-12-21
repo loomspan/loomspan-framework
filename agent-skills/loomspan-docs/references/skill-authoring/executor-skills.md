@@ -433,14 +433,12 @@ resolving its reference string retrieves original metadata. Forward the descript
 as ordinary JSON to preserve supplied metadata across consumers. Returning a Java
 handle directly or nested publishes its reference, which retains reference semantics.
 
-Marked authored/generated string leaves still reject descriptor objects. Admit
-the descriptor as ordinary object JSON and resolve it explicitly; automatic Java
-resource binding and model attachment selection do not accept this object shape.
+Marked authored/generated string leaves accept bare references and closed descriptors. Without input JSLT, executors receive managed handles. Input JSLT receives the original descriptor JSON after metadata and availability checks, including fields it drops. The transformed result reaches the executor unchanged; explicitly resolve any selected transformed descriptor. Java binary targets bind descriptors once.
 
 Evidence: `InvocationSkillResourcesTest#descriptorShapeAndMetadataPrecedence`,
 `#metadataViewsShareContentWithoutReadingOrChargingStorage`,
 `InputReferenceTraversalTest#genericTraversalKeepsReservedResourceObjectsOpaque`
-and `ExecutorResourceIntegrationTest#outputTransformPublishesOpaqueDescriptorsForExplicitConsumption`.
+and `ExecutorResourceIntegrationTest#outputTransformPublishesDescriptorsForSelectedConsumption`.
 `InvocationSkillResources`, `StoredResource` and `InputReferenceTraversal` own
 interpretation, views and generic opacity respectively.
 

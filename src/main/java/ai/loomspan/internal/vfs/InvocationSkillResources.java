@@ -28,7 +28,11 @@ final class InvocationSkillResources implements SkillResources {
   if(value instanceof Map<?,?> descriptor) return describe(descriptor);
   throw new IllegalArgumentException("Expected a session reference, resource descriptor or Framework resource");
  }
- private SkillResource describe(Map<?,?> descriptor) {
+ static void validateDescriptor(Map<?,?> descriptor) {
+  descriptorMetadata(descriptor);
+ }
+ private record Descriptor(VfsRef ref, String filename, String type) {}
+ private static Descriptor descriptorMetadata(Map<?,?> descriptor) {
   for(Object key:descriptor.keySet())
    if(!(key instanceof String) || !Set.of("$resource","filename","contentType").contains(key))
     throw new IllegalArgumentException("Unknown resource descriptor property: "+key);
@@ -43,7 +47,12 @@ final class InvocationSkillResources implements SkillResources {
    throw new IllegalArgumentException("Invalid filename: "+filename);
   if(type!=null) try { type=SessionLocalVirtualFileSystem.mime(type,null); }
   catch(IllegalArgumentException ex) { throw new IllegalArgumentException("Invalid contentType: "+ex.getMessage(),ex); }
-  var original=vfs.resolve(session,ref,invocation);
+  return new Descriptor(ref, filename, type);
+ }
+ private SkillResource describe(Map<?,?> descriptor) {
+  var metadata=descriptorMetadata(descriptor);
+  String filename=metadata.filename(), type=metadata.type();
+  var original=vfs.resolve(session,metadata.ref(),invocation);
   if(filename==null) filename=original.getFilename();
   if(type==null) {
    String stored=original.contentType();
