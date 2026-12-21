@@ -28,6 +28,7 @@ class JavaResourceBindingTest {
    return "ok";
   }
   @SkillMethod(description="resource fixture") String stream(InputStream input, Integer number) {calls++;reader=input;return "ok";}
+  @SkillMethod(description="resource fixture") String twostreams(InputStream input, SkillResource later) {calls++;reader=input;return "ok";}
  }
  StaticListableBeanFactory beans;
  CapabilityMetadata capability(Object bean, String method, ObjectMapper mapper) {
@@ -73,6 +74,19 @@ class JavaResourceBindingTest {
    cap.invoker().invoke(Map.of("input",source,"number",1));
    assertThatThrownBy(app.reader::read).isInstanceOf(IOException.class);return null;
   });assertThat(closes).hasValue(2);assertThat(app.calls).isEqualTo(1);
+ }
+ @Test void laterUnavailableReferenceClosesEarlierStreamAndSkipsMethod() {
+  var app=new Application();var cap=capability(app,"twostreams",LoomspanJacksonCodecs.defaults().applicationConversion());
+  var opens=new AtomicInteger();var closes=new AtomicInteger();
+  Resource source=new ByteArrayResource(new byte[]{1}) {
+   public InputStream getInputStream(){opens.incrementAndGet();return new ByteArrayInputStream(new byte[]{1}){public void close(){closes.incrementAndGet();}};}
+  };
+  var session=TestLoomspanSessions.withId("later-reference","default:twostreams",2);
+  TestExecutionBindings.callWithSession(session,()->{
+   assertThatThrownBy(()->cap.invoker().invoke(Map.of("input",source,"later","ref://unavailable")))
+    .hasMessageContaining("later").hasMessageContaining("ref://unavailable");
+   assertThat(opens).hasValue(1);assertThat(closes).hasValue(1);assertThat(app.calls).isZero();return null;
+  });
  }
  @Test void foreignExpiredAndCounterfeitHandlesRejectAtEveryDepth() {
   var app=new Application();capability(app,"receive",LoomspanJacksonCodecs.defaults().applicationConversion());

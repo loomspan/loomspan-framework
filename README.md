@@ -651,8 +651,18 @@ Both forms return `SkillResource` and throw `IOException`. Path and content type
 may be null. The caller owns the input stream; the Framework owns the output,
 which is usable only during the writer callback.
 
-`resolve(Object)` accepts a complete published session reference or a live
-Framework handle from the same session. Invalid, unknown, foreign and expired
+`resolve(Object)` accepts a complete published session reference, a live
+Framework handle from the same session, or an explicitly selected JSON descriptor:
+`{"$resource":"ref://report","filename":"invoice.pdf","contentType":"application/pdf"}`.
+Descriptors produce independent metadata views without reading or copying bytes.
+Filename uses supplied then original metadata; explicit MIME wins, otherwise a
+specific original wins, with filename inference for absent/octet-stream originals.
+Resolving a live view retains overrides; resolving its reference returns original
+metadata. Generic executor traversal preserves `$resource` objects intact, even
+malformed ones, while sibling bare references still resolve. Marked string inputs
+still require references; descriptor objects need ordinary object admission and
+explicit resolution. See [descriptor rules and examples](agent-skills/loomspan-docs/references/skill-authoring/executor-skills.md#explicit-resource-descriptors).
+Invalid, unknown, foreign and expired
 values fail. The service, handles and readers retain the original owning mission
 across helper threads and other thread bindings. Access ends when owning work
 returns, on mission or ancestor cancellation, framework cutoff or session completion.
@@ -716,7 +726,7 @@ fenced on cancellation. Injected services and handles expire with their owning m
 A later consumer in the same live session resolves reference text with fresh authority.
 
 For untransformed generic executor inputs, whole references resolve recursively
-through maps, lists and arrays. Explicit schemas retain declared selection rules.
+through maps, lists and arrays, keeping `$resource` objects opaque. Explicit schemas retain declared selection rules.
 
 Evidence: `JavaResourceBindingTest`, `CallableResourceIntegrationTest`,
 `InvocationSkillResourcesTest`, `ExecutorResourceIntegrationTest`,

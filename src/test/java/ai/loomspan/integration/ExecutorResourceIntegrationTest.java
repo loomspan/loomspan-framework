@@ -13,6 +13,64 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 class ExecutorResourceIntegrationTest {
  @TempDir Path directory;
+ @Test void outputTransformPublishesOpaqueDescriptorsForExplicitConsumption() throws Exception {
+  Files.writeString(directory.resolve("describe.yaml"),"""
+    name: describe
+    description: Describe bytes
+    executor: descriptor-producer
+    output_transform:
+      language: jslt
+      expression: |
+        {"document": {"$resource": .reference, "filename": .row.name, "contentType": .row.type},
+         "malformed": {"$resource": "ref://unavailable", "unknown": ["ref://also-unavailable"]},
+         "bare": .reference}
+    """);
+  Files.writeString(directory.resolve("select.yaml"),"name: select\ndescription: Select bytes\nexecutor: descriptor-consumer\n");
+  Files.writeString(directory.resolve("parent.yaml"),"name: parent\ndescription: Exchange descriptors\nmodel: local\nallowed_skills: [{name: default:describe}, {name: default:select}]\n");
+  var app=new DescriptorApplication();
+  try(var provider=new MockWebServer()) {
+   var requestNumber=new java.util.concurrent.atomic.AtomicInteger();
+   provider.setDispatcher(new okhttp3.mockwebserver.Dispatcher(){
+    public okhttp3.mockwebserver.MockResponse dispatch(okhttp3.mockwebserver.RecordedRequest request) {
+     int number=requestNumber.incrementAndGet();
+     if(number==1)return ExplicitJavaFailureHandlingIntegrationTest.tool("default:describe","p","{}","");
+     if(number==2){
+      String body=request.getBody().readUtf8();
+      assertThat(body).contains("invoice.pdf").contains("$resource").contains("ref://unavailable");
+      var transcript=ai.loomspan.testkit.ResponsesFixtures.transcript(new tools.jackson.databind.ObjectMapper().readTree(body));
+      var published=java.util.stream.StreamSupport.stream(transcript.spliterator(),false)
+       .filter(item->"tool".equals(item.path("role").asString())).findFirst().orElseThrow().path("content").asString();
+      return ExplicitJavaFailureHandlingIntegrationTest.tool("default:select","c",published,"");
+     }
+     return ExplicitJavaFailureHandlingIntegrationTest.text("DONE");
+    }
+   });provider.start();
+   new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(LoomspanJacksonAutoConfiguration.class,LoomspanAutoConfiguration.class,LoomspanAiAutoConfiguration.class))
+    .withBean(DescriptorApplication.class,()->app)
+    .withPropertyValues("loomspan.skills.locations="+directory.toUri()+"*.yaml","loomspan.connections.local.driver=openai","loomspan.connections.local.base-url="+provider.url("/v1"),"loomspan.connections.local.api-key=fixture","loomspan.models.local.connection=local","loomspan.models.local.provider-model=fixture")
+    .run(context->{assertThat(context).hasNotFailed();assertThat(context.getBean(SkillTemplate.class).invoke("default","parent",Map.of()).text()).isEqualTo("DONE");assertThat(app.consumed).isTrue();});
+  }
+ }
+ static class DescriptorApplication {
+  volatile String reference;boolean consumed;
+  @SkillExecutor(name="descriptor-producer") public Object produce(SkillExecutorInvocation call)throws IOException {
+   var resource=call.resources().create(null,null,out->out.write("abc".getBytes()));reference=resource.reference();
+   return Map.of("reference",reference,"row",Map.of("name","invoice.pdf","type","application/pdf"));
+  }
+  @SkillExecutor(name="descriptor-consumer") public Object consume(SkillExecutorInvocation call)throws IOException {
+   var descriptor=(Map<?,?>)call.input().get("document");
+   assertThat(descriptor.get("$resource")).isEqualTo(reference);
+   var malformed=(Map<?,?>)call.input().get("malformed");assertThat(malformed.get("unknown")).isEqualTo(List.of("ref://also-unavailable"));
+   assertThatThrownBy(()->call.resources().resolve(malformed)).hasMessageContaining("unknown");
+   var selected=call.resources().resolve(descriptor);assertThat(selected.getFilename()).isEqualTo("invoice.pdf");assertThat(selected.contentType()).isEqualTo("application/pdf");
+   assertThat(selected.getContentAsByteArray()).containsExactly("abc".getBytes());
+   assertThat(call.resources().resolve(selected).getFilename()).isEqualTo("invoice.pdf");
+   assertThat(call.resources().resolve(descriptor.get("$resource")).getFilename()).isNull();
+   assertThat(call.input().get("bare")).isInstanceOf(SkillResource.class);
+   assertThat(((SkillResource)call.input().get("bare")).getFilename()).isNull();consumed=true;
+   return descriptor;
+  }
+ }
  @Test void publicProducersAndConsumerShareSessionButExpireAfterExecution() throws Exception {
   Files.writeString(directory.resolve("producer.yaml"),"name: producer\ndescription: Generate content\nexecutor: producer-impl\n");
   Files.writeString(directory.resolve("consumer.yaml"),"name: consumer\ndescription: Persist content\nexecutor: consumer-impl\n");

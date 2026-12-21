@@ -20,6 +20,7 @@ final class InputReferenceTraversal
     {
         if (value instanceof Map<?, ?> map)
         {
+            if (generic && map.containsKey("$resource")) return map;
             var result = new LinkedHashMap<String, Object>();
             for (var entry : map.entrySet())
             {

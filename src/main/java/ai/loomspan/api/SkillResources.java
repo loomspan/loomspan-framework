@@ -12,5 +12,10 @@ import java.io.*;
 public interface SkillResources {
  SkillResource create(@Nullable String path, @Nullable String contentType, InputStream input) throws IOException;
  SkillResource create(@Nullable String path, @Nullable String contentType, ResourceWriter writer) throws IOException;
+ /** Resolves a complete session reference, a live Framework handle, or a closed JSON map
+  * with required {@code $resource} reference and optional {@code filename}/{@code contentType}
+  * strings (null means unspecified). Descriptor metadata applies only to the returned view;
+  * resolving a live handle retains its metadata, while its reference selects original metadata.
+  * Resolution preserves content identity and ownership without reading or copying content. */
  SkillResource resolve(Object value);
 }

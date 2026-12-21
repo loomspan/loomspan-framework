@@ -10,6 +10,14 @@ import static org.assertj.core.api.Assertions.*;
 
 class SkillInputValidatorTest
 {
+    @Test void descriptorsRemainOrdinaryJsonAndRejectAtMarkedStrings() {
+        var descriptor=Map.of("$resource","ref://document","filename","invoice.pdf");
+        for(var origin:StandardSchemaCompiler.Origin.values()) {
+            assertThat(validator.validate(input(descriptor),contract(root(marked("")),origin)).valid()).isFalse();
+            var result=validator.validate(input(descriptor),contract(root("{\"type\":\"object\"}"),origin));
+            assertThat(result.valid()).isTrue();assertThat(result.normalizedInput()).isEqualTo(input(descriptor));
+        }
+    }
     @Test void rejectsPlainStringAtResourceLeaf() {
         var c = contract(root(marked("")), StandardSchemaCompiler.Origin.GENERATED);
         for (String bad : List.of("ordinary text", " ref://file", "ref://file tail", "ref://", "ref://../file", "ref://a%2Fb", "ref://a%XX", "ref://a//b", "ref://a%FF")) {

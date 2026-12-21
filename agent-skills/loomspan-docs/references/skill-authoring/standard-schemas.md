@@ -365,9 +365,14 @@ Planning owns a separate generated native contract and accepts raw JSON only. It
 
 Actual planner and engine tests cover canonical semantics, bindings/evidence, exact model-origin decimal values, explicit-null argument-root rejection, omission/nested-null controls, bounded correction, required work and final-phase tool prohibition. Loopback planner initial/correction requests retain 4096 total-generation caps and accepted route options for direct Responses, OpenRouter, Meta, Ollama and Anthropic. Independent calls preserve formatting isolation. These local tests do not establish hosted enforcement or full application/public invocation. Catalog boundaries have their own integration checks; hosted enforcement remains separate.
 
-Untransformed generic executor inputs resolve whole session references recursively; explicit schemas retain declared reference selection. See [executor resource lifetime](executor-skills.md#mission-owned-binary-resources). `ExecutorResourceIntegrationTest` covers public producer/consumer exchange.
+Untransformed generic executor inputs resolve whole session references recursively outside opaque `$resource` objects; explicit schemas retain declared reference selection. See [executor resource lifetime](executor-skills.md#mission-owned-binary-resources). `ExecutorResourceIntegrationTest` covers public producer/consumer exchange.
 
 A non-null marked JSON value must be a complete well-formed `ref://` string.
+Descriptor objects are ordinary JSON, not marked-string inputs: admit them under
+an ordinary object schema and select them explicitly through `SkillResources.resolve`.
+Untransformed generic executor traversal preserves any `$resource` object intact,
+including malformed nested contents; other bare references still resolve.
+See [explicit descriptor rules](executor-skills.md#explicit-resource-descriptors).
 Missing values and null follow ordinary requiredness and nullability. False markers
 select literal JSON values. Authorized executor preparation verifies availability
 even when JSLT drops a marked field. See [executor preparation](executor-skills.md#resource-input-preparation).

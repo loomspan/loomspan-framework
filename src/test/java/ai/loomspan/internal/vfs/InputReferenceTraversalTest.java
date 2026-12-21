@@ -10,6 +10,23 @@ import static org.assertj.core.api.Assertions.*;
 
 /** Real selection traversal; DefaultRefResolver's session/VFS integration is separately retained. */
 class InputReferenceTraversalTest {
+    @Test void genericTraversalKeepsReservedResourceObjectsOpaque() {
+        var descriptor=Map.of("$resource","ref://unavailable","nested",List.of("ref://also-unavailable"));
+        var visited=new ArrayList<Object>();
+        var result=(Map<?,?>)resolve(Map.of("descriptor",descriptor,"sibling","ref://valid"),"{\"type\":\"object\"}",true,value->{visited.add(value);return "resolved:"+value;});
+        assertThat(result.get("descriptor")).isEqualTo(descriptor);
+        assertThat(result.get("sibling")).isEqualTo("resolved:ref://valid");
+        assertThat(visited).containsExactly("ref://valid");
+    }
+    @Test void reservedKeyPresenceAlonePreservesMalformedObjectsInEveryContainer() {
+        for(Object reserved:Arrays.asList(null,7,List.of("ref://missing"),Map.of("inner","ref://missing"))) {
+            var opaque=new LinkedHashMap<String,Object>();opaque.put("$resource",reserved);opaque.put("extra","ref://missing");
+            var visited=new ArrayList<Object>();
+            var result=(Map<?,?>)resolve(Map.of("list",List.of(opaque),"array",new Object[]{opaque},"business",Map.of("reference","ref://valid")),"{\"type\":\"object\"}",true,value->{visited.add(value);return value;});
+            assertThat(result.get("list")).isEqualTo(List.of(opaque));assertThat(result.get("array")).isEqualTo(List.of(opaque));
+            assertThat(visited).containsExactly("ref://valid");
+        }
+    }
     static final String MARK="{\"type\":\"string\",\"x-loomspan-resource\":true}";
     static Object resolve(Object value,String schema,boolean generic,java.util.function.UnaryOperator<Object> resolver) {
         return InputReferenceTraversal.resolve(value,new StandardSchemaCompiler().compile(schema,StandardSchemaCompiler.Role.INPUT,StandardSchemaCompiler.Origin.GENERATED).tree(),generic,resolver);

@@ -247,9 +247,8 @@ class ExecutionCoordinatorTest {
     }
 
     @Test
-    void executesJavaOnTheDirectWorkerWithResolvedInputAndNoModelAttempt()
+    void executesJavaOnTheDirectWorkerWithOriginalInputAndNoModelAttempt()
     {
-        var resolved = new ByteArrayResource(new byte[] {1, 2, 3});
         var handlerAuthentication = new java.util.concurrent.atomic.AtomicReference<String>();
         var handlerInput = new java.util.concurrent.atomic.AtomicReference<Map<String, Object>>();
         CapabilityMetadata javaSkill = new CapabilityMetadata(
@@ -269,7 +268,7 @@ class ExecutionCoordinatorTest {
                 new StubYamlSkillCatalog(), registry,
                 (currentSkillName, sessionState, authentication) -> List.of(),
                 (definition, mode) -> { throw new AssertionError("Java must not create a model interaction"); },
-                (value, session) -> "ref://attachment".equals(value) ? resolved : value,
+                (value, session) -> { throw new AssertionError("Java input resolution belongs to its invoker"); },
                 null, state, fixedPlanningService(state),
                 (session, definition, objective, missionInput, model, tools, planning, authentication) -> {
                     throw new AssertionError("Java must not enter a model execution engine");
@@ -283,7 +282,7 @@ class ExecutionCoordinatorTest {
                 "default:direct-lookup", "Resolve the attachment", Map.of("attachment", "ref://attachment"), session, caller))
                 .isEqualTo("resolved");
         assertThat(handlerAuthentication).hasValue("java-caller");
-        assertThat(handlerInput.get()).containsEntry("attachment", resolved);
+        assertThat(handlerInput.get()).containsEntry("attachment", "ref://attachment");
         assertThat(readTraceRecords(session)).extracting(TraceRecord::recordType)
                 .contains(TraceRecordType.FRAME_OPENED, TraceRecordType.FRAME_CLOSED, TraceRecordType.TRACE_COMPLETED)
                 .doesNotContain(TraceRecordType.MODEL_REQUEST_SENT, TraceRecordType.MODEL_RESPONSE_RECEIVED);
@@ -513,7 +512,7 @@ class ExecutionCoordinatorTest {
                 "task-1",
                 "Use allowedVisibleSkill");
         assertThat(chatClient.systemMessagesSeen.get(1)).doesNotContain("plan-1");
-        assertThat(chatClient.lastToolResult).isEqualTo("child:resolved-content");
+        assertThat(chatClient.lastToolResult).isEqualTo("child:ref://artifacts/input.txt");
         assertThat(session.getJournalSnapshot().stream()
                 .filter(entry -> entry.type() == JournalEntryType.TOOL_CALL)
                 .findFirst()

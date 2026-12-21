@@ -13,6 +13,63 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 class CallableResourceIntegrationTest {
  @TempDir Path directory;
+ @Test void directAndChildJavaCallsResolveEachResourceLeafOnce() throws Exception {
+  Files.writeString(directory.resolve("count-root.yaml"),"name: count-root\ndescription: Count binding\nmodel: local\nallowed_skills: [{name: default:producer}, {name: default:counted}]\n");
+  var selected=new ArrayList<Object>();
+  var preliminary=new ArrayList<Object>();
+  var app=new CountedApplication();
+  try(var provider=new MockWebServer()) {
+   provider.enqueue(ExplicitJavaFailureHandlingIntegrationTest.tool("default:producer","p","{}",""));
+   provider.enqueue(ExplicitJavaFailureHandlingIntegrationTest.tool("default:counted","c","{\"document\":\"ref://first\",\"nested\":{\"documents\":[\"ref://first\"],\"copies\":{\"a\":\"ref://first\"},\"array\":[\"ref://first\"]}}",""));
+   provider.enqueue(ExplicitJavaFailureHandlingIntegrationTest.text("DONE"));provider.start();
+   new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(LoomspanJacksonAutoConfiguration.class,LoomspanAutoConfiguration.class,LoomspanAiAutoConfiguration.class))
+    .withBean(Application.class,Application::new).withBean(CountedApplication.class,()->app)
+    .withBean("countingResolver",org.springframework.beans.factory.config.BeanPostProcessor.class,()->new org.springframework.beans.factory.config.BeanPostProcessor(){
+     public Object postProcessAfterInitialization(Object bean,String name) {
+      if(!(bean instanceof ai.loomspan.internal.vfs.RefResolver delegate)) return bean;
+      return new ai.loomspan.internal.vfs.RefResolver(){
+       public Object resolveArgument(Object value,ai.loomspan.internal.core.LoomspanSession session){preliminary.add(value);return delegate.resolveArgument(value,session);}
+       public SkillResources resources(ai.loomspan.internal.core.LoomspanSession session){
+        var resources=delegate.resources(session);
+        return new SkillResources(){
+         public SkillResource create(String path,String type,InputStream input)throws IOException{return resources.create(path,type,input);}
+         public SkillResource create(String path,String type,ResourceWriter writer)throws IOException{return resources.create(path,type,writer);}
+         public SkillResource resolve(Object value){selected.add(value);return resources.resolve(value);}
+        };
+       }
+      };
+     }
+    })
+    .withPropertyValues("loomspan.skills.locations="+directory.toUri()+"*.yaml","loomspan.connections.local.driver=openai","loomspan.connections.local.base-url="+provider.url("/v1"),"loomspan.connections.local.api-key=fixture","loomspan.models.local.connection=local","loomspan.models.local.provider-model=fixture")
+    .run(context->{
+     assertThat(context).hasNotFailed();var skills=context.getBean(SkillTemplate.class);
+     var host=new org.springframework.core.io.ByteArrayResource("abc".getBytes());
+     skills.invoke("default","counted",Map.of("document",host,"nested",Map.of("documents",List.of(host),"copies",Map.of("a",host),"array",List.of(host))));
+     assertThat(selected).isEmpty();
+     assertThat(skills.invoke("default","count-root",Map.of()).text()).isEqualTo("DONE");
+     assertThat(preliminary).isEmpty();assertThat(selected).containsExactly("ref://first","ref://first","ref://first","ref://first");
+     assertThat(app.calls).isEqualTo(2);
+     selected.clear();var opens=new java.util.concurrent.atomic.AtomicInteger();var closes=new java.util.concurrent.atomic.AtomicInteger();
+     var source=new org.springframework.core.io.ByteArrayResource(new byte[]{1}) {
+      public InputStream getInputStream(){opens.incrementAndGet();return new ByteArrayInputStream(new byte[]{1}){public void close(){closes.incrementAndGet();}};}
+     };
+     assertThatThrownBy(()->skills.invoke("default","partial",Map.of("stream",source,"later","ref://unavailable")))
+      .hasStackTraceContaining("ref://unavailable");
+     assertThat(preliminary).isEmpty();assertThat(selected).containsExactly("ref://unavailable");
+     assertThat(opens).hasValue(1);assertThat(closes).hasValue(1);assertThat(app.partialCalls).isZero();
+    });
+  }
+ }
+ record NestedResources(List<SkillResource> documents,Map<String,SkillResource> copies,SkillResource[] array) {}
+ static class CountedApplication {
+  int calls,partialCalls;
+  @SkillMethod(description="Partial binding") public String partial(InputStream stream,SkillResource later){partialCalls++;return "unexpected";}
+  @SkillMethod(description="Count binding") public String counted(SkillResource document,NestedResources nested)throws IOException {
+   calls++;for(var item:List.of(document,nested.documents().getFirst(),nested.copies().get("a"),nested.array()[0]))
+    assertThat(item.getContentAsByteArray()).containsExactly("abc".getBytes());
+   return "read";
+  }
+ }
  @Test void publicCallableProducerConsumerComposition() throws Exception {
   Files.writeString(directory.resolve("parent.yaml"),"name: parent\ndescription: Exchange content\nmodel: local\nallowed_skills: [{name: default:producer}, {name: default:consumer}]\n");
   try(var provider=new MockWebServer()) {
@@ -72,6 +129,8 @@ class CallableResourceIntegrationTest {
   Object create(SkillResources resources, boolean structured) throws IOException {
    producerService = resources;
    var first = resources.create("matrix.txt", null, new ByteArrayInputStream("matrix".getBytes()));
+   first = resources.resolve(Map.of("$resource", first.reference(), "filename", "consumer.pdf", "contentType", "application/pdf"));
+   assertThat(first.getFilename()).isEqualTo("consumer.pdf");
    var second = resources.create(null, null, out -> out.write("other".getBytes()));
    assertThat(second.reference()).startsWith("ref://"); producerHandle = first;
    return structured ? Map.of("document", first) : first;
@@ -85,6 +144,8 @@ class CallableResourceIntegrationTest {
    assertThatThrownBy(producerHandle::reference).isInstanceOf(IllegalStateException.class);
    assertThatThrownBy(() -> producerService.resolve(caption)).isInstanceOf(RuntimeException.class);
    consumerHandle = resources.resolve(document);
+   assertThat(consumerHandle.getFilename()).isEqualTo("matrix.txt");
+   assertThat(consumerHandle.contentType()).isEqualTo("text/plain");
    assertThat(resources.resolve(caption).reference()).isEqualTo(consumerHandle.reference());
    read = new String(consumerHandle.getContentAsByteArray()); return "saved";
   }

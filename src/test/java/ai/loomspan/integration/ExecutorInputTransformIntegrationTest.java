@@ -49,6 +49,26 @@ import static ai.loomspan.testkit.ExecutorTransformFixtures.*;
 import static org.assertj.core.api.Assertions.*;
 
 class ExecutorInputTransformIntegrationTest {
+    @Test void ordinaryDescriptorJsonSurvivesInputTransformation() throws Exception {
+        Files.writeString(directory.resolve("descriptor.yaml"), """
+                name: descriptor
+                description: Forward descriptor JSON
+                executor: fixture
+                input_schema:
+                  type: object
+                  properties:
+                    payload: {type: object}
+                """ + transform("{\"renamed\": .payload, \"duplicate\": .payload}"));
+        var descriptor=Map.of("$resource","ref://unavailable","filename","invoice.pdf");
+        runner().withBean(FixtureExecutor.class,()->new FixtureExecutor(call->{
+            assertThat(call.input()).isEqualTo(Map.of("renamed",descriptor,"duplicate",descriptor));
+            assertThatThrownBy(()->call.resources().resolve(call.input().get("renamed"))).hasMessageContaining("ref://unavailable");
+            return "forwarded";
+        })).run(context->{
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(SkillTemplate.class).invoke("default","descriptor",Map.of("payload",descriptor)).text()).isEqualTo("forwarded");
+        });
+    }
     private static final ObjectMapper JSON = new ObjectMapper();
     @TempDir Path directory;
 

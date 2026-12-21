@@ -327,15 +327,12 @@ class CapabilityExecutionRouterTest {
                         }
                         """), null);
 
-        when(refResolver.resolveArguments(any(), eq(session), eq(capability.inputContract())))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
         CapabilityExecutionRouter router = javaRouter(capability, refResolver);
         Object result = TestExecutionBindings.callWithGeneration(session, generation(capability),
                 () -> router.execute(capability, Map.of("payload", payload), session, null));
 
         assertThat(result).isEqualTo("binary-result");
-        verify(refResolver).resolveArguments(any(), eq(session), eq(capability.inputContract()));
+        org.mockito.Mockito.verifyNoInteractions(refResolver);
     }
 
     @Test

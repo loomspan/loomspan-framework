@@ -177,7 +177,7 @@ public class ExecutionCoordinator
                         boolean executor = definition != null && definition.form() == YamlSkillDefinition.Form.EXECUTOR;
                         var resolved = executor
                                 ? refResolver.prepareExecutorInput(missionInput, session, rootCapability.inputContract(), definition.hasInputTransform())
-                                : refResolver.resolveArguments(missionInput == null ? Map.of() : missionInput, session, rootCapability.inputContract());
+                                : missionInput == null ? Map.<String, Object>of() : missionInput;
                         if (executor) {
                             recordExecutorCompletion(ExecutionBindingScope.requireCurrent(), frame, Map.of("missionInput", traceSafeJavaInput(resolved)));
                             Map<String, Object> executorInput;

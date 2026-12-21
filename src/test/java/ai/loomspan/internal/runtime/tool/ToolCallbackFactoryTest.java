@@ -153,12 +153,10 @@ class DefaultCapabilityInvokerTest {
     }
 
     @Test
-    void resolvesRefArgumentsBeforeDeterministicExecution() {
+    void preservesRefArgumentsForJavaInvokerBinding() {
         ExecutionStateService stateService = new ai.loomspan.internal.runtime.state.DefaultExecutionStateService(java.time.Clock.systemUTC());
         PlanningService planningService = new ai.loomspan.internal.runtime.planning.DefaultPlanningService(stateService);
-        RefResolver refResolver = (value, session) -> value instanceof String text && text.startsWith("ref://")
-                ? "resolved-content"
-                : value;
+        RefResolver refResolver = (value, session) -> { throw new AssertionError("Java input resolution belongs to its invoker"); };
         var metadata = capability();
         var source = definitionWithEvidenceContract();
         var sourceMetadata = new CapabilityMetadata("yaml:source", source.identity().toString(), "source",
@@ -189,7 +187,7 @@ class DefaultCapabilityInvokerTest {
                 ai.loomspan.internal.core.TestExecutionBindings.missionBinding(session, generation),
                 () -> callback.invoke(Map.of("value", "ref://artifacts/input.txt"), null));
 
-        assertThat(result).isEqualTo("child:resolved-content");
+        assertThat(result).isEqualTo("child:ref://artifacts/input.txt");
     }
 
     @Test

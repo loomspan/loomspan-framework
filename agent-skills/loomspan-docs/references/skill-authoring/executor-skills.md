@@ -361,8 +361,9 @@ Both forms return `SkillResource` and throw `IOException`. Path and content type
 may be null. The caller owns the input stream; the Framework owns the output,
 which is usable only during the writer callback.
 
-`resolve(Object)` accepts a complete published session reference or a live
-Framework handle from the same session. Invalid, unknown, foreign and expired
+`resolve(Object)` accepts a complete published session reference, a live
+Framework handle from the same session, or an explicitly selected
+[JSON resource descriptor](#explicit-resource-descriptors). Invalid, unknown, foreign and expired
 values fail. The service, handles and readers retain the original owning mission
 across helper threads and other thread bindings. Access ends when owning work
 returns, on mission or ancestor cancellation, framework cutoff or session completion.
@@ -384,10 +385,64 @@ strategy. With annotations disabled, supply explicit nested reference strings.
 An ordinary Spring Resource has no implicit reference result semantics.
 Callable methods receive the same mission-owned service through `SkillResources` parameters; see [Java resource binding](../java-api/java-skills.md#mission-owned-binary-resources). For untransformed
 generic executor inputs, whole references resolve recursively through maps,
-lists and arrays. Explicit input schemas retain their declared selection rules.
+lists and arrays, keeping `$resource` objects opaque. Explicit input schemas retain their declared selection rules.
 
 Evidence: `InvocationSkillResourcesTest`, `ExecutorResourceIntegrationTest`,
 `SharedJavaDiscoveryInvocationTest` and `LoomspanPublicSurfaceArchitectureTest`.
+
+## Explicit resource descriptors
+
+An executor MAY pair session bytes with consumer metadata using ordinary JSON:
+
+```yaml
+output_transform:
+  language: jslt
+  expression: '{"$resource": .reference, "filename": .row.name, "contentType": .row.type}'
+```
+
+Here `.reference` is a complete published session reference. A receiving executor
+explicitly selects the object with `invocation.resources().resolve(value)`.
+Output publication never scans or validates descriptors. Untransformed generic
+input keeps every object containing `$resource` opaque, including malformed
+objects and their nested contents; sibling bare references still resolve.
+Transformed input remains JSON. Ordinary explicit object schemas preserve JSON.
+
+Selected descriptors MUST contain only `$resource`, `filename` and `contentType`.
+`$resource` is required and must be a complete session reference string.
+Optional metadata accepts strings or null; null and omission mean unspecified.
+Unknown properties and invalid values fail when explicitly selected.
+
+| Metadata | Effective value |
+| --- | --- |
+| Filename | Supplied filename, then original filename, then null |
+| Explicit MIME | Parsed concrete Spring MIME type, including explicit `application/octet-stream` |
+| Omitted MIME, specific original | Original MIME, even when the filename extension disagrees |
+| Omitted MIME, absent/octet-stream original | JDK filename inference on the effective filename, then `application/octet-stream` |
+
+Names MUST be nonblank, differ from `.` and `..`, and contain neither path
+separator nor ISO control characters. Valid names retain exact text, including
+nonblank surrounding spaces, Unicode, percent and plus signs. They never select
+storage paths. MIME wildcards and malformed types reject; parameters are parsed
+and normalized by Spring. Bytes are never inspected for MIME inference.
+
+Resolution creates an independent metadata view without reading, copying,
+registering or charging content again. Duplicate display names are allowed.
+Reference, length, digest, repeatable reads, authority and lifetime stay attached
+to the same session content. Resolving a live view retains its effective metadata;
+resolving its reference string retrieves original metadata. Forward the descriptor
+as ordinary JSON to preserve supplied metadata across consumers. Returning a Java
+handle directly or nested publishes its reference, which retains reference semantics.
+
+Marked authored/generated string leaves still reject descriptor objects. Admit
+the descriptor as ordinary object JSON and resolve it explicitly; automatic Java
+resource binding and model attachment selection do not accept this object shape.
+
+Evidence: `InvocationSkillResourcesTest#descriptorShapeAndMetadataPrecedence`,
+`#metadataViewsShareContentWithoutReadingOrChargingStorage`,
+`InputReferenceTraversalTest#genericTraversalKeepsReservedResourceObjectsOpaque`
+and `ExecutorResourceIntegrationTest#outputTransformPublishesOpaqueDescriptorsForExplicitConsumption`.
+`InvocationSkillResources`, `StoredResource` and `InputReferenceTraversal` own
+interpretation, views and generic opacity respectively.
 
 ## Resource input preparation
 

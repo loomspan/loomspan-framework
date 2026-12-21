@@ -361,8 +361,13 @@ Both forms return `SkillResource` and throw `IOException`. Path and content type
 may be null. The caller owns the input stream; the Framework owns the output,
 which is usable only during the writer callback.
 
-`resolve(Object)` accepts a complete published session reference or a live
-Framework handle from the same session. Invalid, unknown, foreign and expired
+`resolve(Object)` accepts a complete published session reference, a live
+Framework handle from the same session, or an explicitly selected JSON resource
+descriptor. See [descriptor shape and metadata precedence](../skill-authoring/executor-skills.md#explicit-resource-descriptors).
+Resolving a live metadata view retains its overrides; resolving its reference
+string selects original metadata. Direct and nested Java handle results publish
+reference identity; forward ordinary descriptor JSON when consumers need the
+supplied metadata. Invalid, unknown, foreign and expired
 values fail. The service, handles and readers retain the original owning mission
 across helper threads and other thread bindings. Access ends when owning work
 returns, on mission or ancestor cancellation, framework cutoff or session completion.
@@ -412,6 +417,13 @@ authorized execution without reading content or copying bytes. Keep the host byt
 stable and available. `InputStreamResource` subclasses and resources reporting
 `isOpen()` reject with the input path; use `FileSystemResource` or `ByteArrayResource`.
 Ordinary direct resource/stream consumption retains its ownership rules.
+Each selected Java resource occurrence resolves once during target-aware binding,
+including nested leaves. Schema validation runs first. A later unavailable
+reference may fail after an earlier stream opens; binding closes that stream and
+skips the method. `CallableResourceIntegrationTest#directAndChildJavaCallsResolveEachResourceLeafOnce`
+and `JavaResourceBindingTest#laterUnavailableReferenceClosesEarlierStreamAndSkipsMethod`
+cover these boundaries. Descriptor objects are not admitted at generated marked
+resource leaves; explicitly resolve them after ordinary object admission.
 Framework-opened readers close on binding failure, return and exceptions, and are
 fenced on cancellation. Injected services and handles expire with their owning mission.
 A later consumer in the same live session resolves reference text with fresh authority.
@@ -425,7 +437,7 @@ immediately and requests asynchronous reclamation; blocked physical I/O can dela
 reclamation indefinitely, and failed deletion retains measured engine capacity.
 
 For untransformed generic executor inputs, whole references resolve recursively
-through maps, lists and arrays. Explicit schemas retain declared selection rules.
+through maps, lists and arrays, keeping `$resource` objects opaque. Explicit schemas retain declared selection rules.
 
 Evidence: `JavaResourceBindingTest`, `CallableResourceIntegrationTest`,
 `InvocationSkillResourcesTest`, `ExecutorResourceIntegrationTest`,
